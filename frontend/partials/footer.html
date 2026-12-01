@@ -1,0 +1,51 @@
+    <!-- partials/footer.html: footer, product details window, inquiry list drawer and toast (same on every page). -->
+    <footer class="site-footer text-slate-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-10 text-sm">
+            <div>
+                <div class="flex items-center gap-3 mb-4"><img src="/images/logo-on-dark.png" alt="VIS" class="h-10 w-auto"><span lang="en" class="brand-lockup border-l border-white/15 pl-3"><strong class="!text-slate-300">VANTAGE</strong><small class="!text-slate-300">Industrial Supply &amp; Services</small></span></div>
+                <p>Industrial Supply &amp; Services. Instrumentation, automation and service for Azerbaijan.</p>
+            </div>
+            <div><h3 class="footer-title">Products</h3><ul id="footer-products" class="space-y-2"></ul></div>
+            <div><h3 class="footer-title">Company</h3><ul class="space-y-2">
+                <li><a href="/products" class="hover:text-white">Product finder</a></li>
+                <li><a href="/applicator" class="hover:text-white">Applicator</a></li>
+                <li><a href="/#questionnaires" class="hover:text-white">Questionnaires</a></li>
+                <li><a href="/#icss" class="hover:text-white">Control &amp; safety systems</a></li>
+                <li><a href="/#industries" class="hover:text-white">Industries</a></li>
+                <li><a href="/#brands" class="hover:text-white">Brands</a></li>
+                <li><a href="/#services" class="hover:text-white">Services</a></li>
+                <li><a href="/#faq" class="hover:text-white">FAQ</a></li></ul></div>
+            <div><h3 class="footer-title">Contact</h3><ul class="space-y-2">
+                <li>Baku, Azerbaijan</li>
+                <li><a href="tel:+994120000000" class="hover:text-white">+994 12 000 00 00</a></li>
+                <li><a href="mailto:info@vis.az" class="hover:text-white">info@vis.az</a></li></ul></div>
+        </div>
+        <div class="border-t border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 text-xs flex flex-col sm:flex-row justify-between gap-2">
+                <span>&copy; <span id="year"></span> Vantage Industrial Supply &amp; Services</span>
+                <span>Brand names are trademarks of their respective owners.</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Product details -->
+    <dialog id="product-dialog" class="dialog w-[min(42rem,calc(100%-2rem))]" aria-labelledby="pd-title">
+        <div id="product-dialog-body"></div>
+    </dialog>
+
+    <!-- Inquiry list drawer -->
+    <dialog id="inquiry-dialog" class="drawer" aria-labelledby="inq-title">
+        <div class="flex flex-col h-full">
+            <div class="flex items-center justify-between p-5 border-b border-brand-line">
+                <h2 id="inq-title" class="text-lg font-bold text-brand-ink">Inquiry list</h2>
+                <button type="button" class="p-2 hover:text-brand-orange" data-close aria-label="Close">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <div id="inquiry-body" class="flex-1 overflow-y-auto p-5"></div>
+            <div class="p-5 border-t border-brand-line">
+                <a href="#contact" id="inquiry-submit" class="btn-primary w-full text-center">Request quote</a>
+            </div>
+        </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>

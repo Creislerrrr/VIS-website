@@ -3,16 +3,22 @@
 Website based on `VIS-WebSite.zip`, redesigned in a light theme (orange accent) after the sites of
 Endress+Hauser (incl. the Applicator tool), VEGA, WIKA, Emerson, Siemens, ABB and Pepperl+Fuchs.
 
-**Features:** product finder (Emerson + Endress+Hauser) with filters and search · mega menu · VIS Applicator (technology selection +
+**Pages:** home (`/`), product finder (`/products`), Applicator (`/applicator`).
+
+**Features:** online questionnaires (16 forms: instrument selection, datasheets, calibration) · product finder (Emerson + Endress+Hauser) with filters and search · mega menu · VIS Applicator (technology selection +
 flowmeter sizing) · English / Russian / Azerbaijani · control & safety systems (ICSS specification → Emerson products) · valve datasheet in the inquiry · industries · brand overview · services · FAQ · inquiry list (like a cart) that is sent
 with the contact form.
 
 ```
 VIS-Website/
 ├── frontend/              static site (served by the backend)
-│   ├── index.html
+│   ├── index.html         home page: categories, Applicator teaser, questionnaires, ICSS, industries, brands, services, FAQ, contact
+│   ├── products.html      product finder page (/products)
+│   ├── applicator.html    Applicator page (/applicator)
+│   ├── partials/          head.html, header.html, footer.html (incl. dialogs): shared by all pages
 │   ├── css/styles.css
-│   ├── js/main.js         catalog UI, filters, Applicator, inquiry list, contact form
+│   ├── js/main.js         catalog UI, filters, Applicator, inquiry list, contact form (page-aware)
+│   ├── js/questionnaires.js  online questionnaires on the home page
 │   ├── js/i18n.js         language switch (EN / RU / AZ) and translation of the page
 │   ├── i18n/              ru.json, az.json (English text → translation), keys.json (all English texts)
 │   └── images/            logo, favicon, hero photo, category + plant illustrations (SVG)
@@ -21,7 +27,7 @@ VIS-Website/
 │   ├── server.js          zero-dependency Node server
 │   ├── lib/applicator.js  selection + sizing logic
 │   ├── lib/i18n.js        server-side translations (catalog texts, messages)
-│   └── data/              catalog.json (technologies, industries, FAQ, ICSS requirements, valve datasheet fields),
+│   └── data/              questionnaires.json (the online questionnaires), catalog.json (technologies, industries, FAQ, ICSS requirements, valve datasheet fields),
 │                          emerson-products.json, icss-products.json, eh-products.json, product-info.json,
 │                          inquiries.json (git-ignored)
 ├── tools/                 scripts: translation check, building the Emerson / E+H product lists
@@ -38,10 +44,26 @@ PORT=8080 HOST=0.0.0.0 npm start
 
 No `npm install` is needed. You need Node 18 or newer.
 
+### Email notifications
+
+Every contact inquiry and questionnaire is saved in `backend/data/inquiries.json` **and** emailed to `MAIL_TO`
+(default `creislerrrr@gmail.com`), with the customer as Reply-To. Sending needs an SMTP account (`backend/lib/mailer.js`);
+without `SMTP_HOST` nothing is emailed and the server says so at start-up. With Gmail (use an
+[app password](https://myaccount.google.com/apppasswords), 2-step verification must be on):
+
+```bash
+SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=you@gmail.com SMTP_PASS='abcd efgh ijkl mnop' npm start
+# optional: MAIL_TO=sales@vis.az  MAIL_FROM=noreply@vis.az  SMTP_PORT=587 (STARTTLS)
+```
+The server log shows `[mail] sent to …` or the SMTP error for each message.
+
 ## Start here (new to the project?)
 
-The whole site is one page (`frontend/index.html`) plus a small Node server. There is no framework and no build step:
-what you see in the files is exactly what runs in the browser.
+The site has three pages (`index.html`, `products.html`, `applicator.html`) plus a small Node server. There is no
+framework and no build step. The only thing the server adds: a line `<!-- @include partials/header.html -->` in a page
+is replaced by that file, so the header, footer and dialogs exist once (`frontend/partials/`). `<body data-page="…">`
+tells `js/main.js` which page it runs on. Links from one page to another carry the choice in the URL:
+`/products?category=flow`, `/products?q=rosemount`, `/applicator?variable=level`, `/#q-flow` (opens a questionnaire).
 
 **What happens when someone opens the site**
 
@@ -61,7 +83,9 @@ what you see in the files is exactly what runs in the browser.
 
 | I want to change …                               | File |
 |--------------------------------------------------|------|
-| a text, section or layout of the page            | `frontend/index.html` (+ the translation in `frontend/i18n/ru.json`, `az.json`) |
+| a text, section or layout of a page              | `frontend/index.html`, `products.html`, `applicator.html` (+ the translation in `frontend/i18n/ru.json`, `az.json`) |
+| the header, footer or dialogs (all pages)        | `frontend/partials/` |
+| a questionnaire (fields, options, conditions)    | `backend/data/questionnaires.json` |
 | colours, spacing, look of buttons/cards          | `frontend/css/styles.css` (Tailwind classes in `index.html` for the rest) |
 | products, categories, industries, FAQ            | `backend/data/catalog.json`, `emerson-products.json`, `eh-products.json`, `icss-products.json` |
 | the texts in the product details window          | `backend/data/product-info.json` |
@@ -79,7 +103,8 @@ Every source file starts with a comment that explains what it does, and the file
 | GET    | `/api/catalog`    | Products, categories, industries, brands, FAQ |
 | POST   | `/api/applicator/select` | `{variable, medium, temperature, pressure, conductivity, ex, hygienic}` + optional sizing values (`flow, pipeDn, height, nozzle, density, dp, velocity, cleaning`) → ranked technologies, each suitable one with `sizing` |
 | POST   | `/api/applicator/sizing` | `{variable, …}`: flow `{technology, medium, flow, pipeDn?}` → velocity per DN + recommended DN; level `{technology, medium, height, nozzle?, density?}`; pressure `{type, maxPressure, medium, temperature?, staticPressure?}`; temperature `{pipeDn, temperature, medium, velocity?}`; analysis `{pipeDn, temperature?, pressure?, cleaning?}` → headline, values, notes |
-| POST   | `/api/contact`    | JSON `{name, company, email, message, project?, items?}` (`project` = the customer's project name / reference; each item: `{id, qty, tag, tagNo, datasheet?}`; `datasheet` is required for valves and actuators, see below) → saved to `backend/data/inquiries.json` |
+| POST   | `/api/questionnaire` | `{form, answers, lang}`: checked against `questionnaires.json` (required fields, numbers, known options; fields hidden by their `when` condition are dropped) → stored in `inquiries.json` with `type: "questionnaire"`, the raw `answers` and a readable English `summary` → `{ok, id}` (the visitor's reference number) |
+| POST   | `/api/contact`    | (also emailed, see above) JSON `{name, company, email, message, project?, items?}` (`project` = the customer's project name / reference; each item: `{id, qty, tag, tagNo, datasheet?}`; `datasheet` is required for valves and actuators, see below) → saved to `backend/data/inquiries.json` |
 | GET    | `/api/inquiries`  | List inquiries; needs `ADMIN_TOKEN` env var + header `Authorization: Bearer <token>` |
 | GET    | `/api/health`     | Health check |
 
@@ -126,6 +151,22 @@ Every source file starts with a comment that explains what it does, and the file
   Photos are converted to a uniform 800x600 white-background JPEG in `frontend/images/eh/`.
   Products without a photo show the matching technology illustration.
 - Confirm with Endress+Hauser that VIS may use their product photos on the website before going live.
+
+## Online questionnaires
+
+- Based on the PDF questionnaires (Опросные листы) and datasheets: flowmeters, level, level in a bypass chamber,
+  pressure, temperature, density, liquid analysis, samplers, radiometric systems, recorders, WirelessHART,
+  flowmeter datasheet, pressure transmitter datasheet, calibration of flow / pressure / temperature instruments.
+- All forms live in `backend/data/questionnaires.json`. Every form gets the shared contact section, a "measuring
+  points" section (tag numbers, quantity; `"positions": false` leaves it out) and the comment fields.
+- Field types: `text`, `email`, `number`, `textarea`, `choice` (one option), `multi` (several), `mnm` (min / nom. / max),
+  `minmax`; `"units": true` adds a unit input to a range, `"required": true` makes it mandatory,
+  `"when": {"field": "x", "in": ["Yes"]}` shows the field only for those answers. Options are English strings; they are
+  stored in English and translated for display (add the translations to `ru.json` / `az.json`).
+- In the browser: answers are kept as a draft (localStorage) until sent, contact details are reused across forms,
+  "Print / PDF" prints just the form, `/#q-<id>` opens a form directly.
+- Note: `.gitignore` ignores `backend/data/*.json`, so `questionnaires.json` (like `catalog.json`) is not committed
+  unless you add it with `git add -f`.
 
 ## Valve datasheet
 

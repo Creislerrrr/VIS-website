@@ -1,7 +1,12 @@
 /**
- * main.js — all interactive parts of the VIS website (frontend/index.html).
+ * main.js — all interactive parts of the VIS website, shared by its three pages:
+ *   index.html (home: product categories, ICSS, industries, brands, services, FAQ, contact form),
+ *   products.html (product finder) and applicator.html (Applicator).
+ * <body data-page="home | products | applicator"> tells the script which page it runs on; every page has the header,
+ * the footer, the product details window and the inquiry list (frontend/partials/). Links to the finder or the
+ * Applicator from another page open that page with the choice in the URL (?category= ?q= ?tech= ?family= / ?variable=).
  *
- * index.html is a static shell with empty containers (#product-grid, #brand-list, #inquiry-body, …).
+ * The pages are static shells with empty containers (#product-grid, #brand-list, #inquiry-body, …).
  * This script fills them with HTML built from the catalog that the backend (backend/server.js) serves.
  * It is loaded after js/i18n.js, which provides window.I18N (translation function, language, locale).
  *
@@ -19,6 +24,7 @@
  *
  * Other server calls: POST /api/applicator/select (Applicator), POST /api/contact (contact form + inquiry list).
  * The inquiry list itself lives only in the browser (localStorage) until the contact form is sent.
+ * Once the catalog is loaded, a "vis:catalog" event hands it to js/questionnaires.js (home page).
  */
 (() => {
     // ---------- Basics ----------
@@ -32,6 +38,10 @@
 
     // Translation (js/i18n.js): T('English text with {placeholders}', vars). Keys must be literal strings (tools/i18n-check.mjs).
     const { t: T, lang: LANG, locale: LOCALE } = window.I18N;
+
+    /** The page this script runs on (see the comment at the top). */
+    const PAGE = document.body.dataset.page || 'home';
+    const onPage = (name) => PAGE === name;
     /** Number with the thousands separator of the visitor's language. */
     const fmt = (n) => n.toLocaleString(LOCALE);
     /** Translated name of a medium id (liquid, gas, …). */
@@ -425,6 +435,7 @@
 
     /** Inquiry list inside the contact form, with the tag / reference number option per product. */
     function renderContactItems(items = listedItems()) {
+        if (!$('#contact-items')) return; // the contact form is on the home page only
         $('#contact-items').classList.toggle('hidden', items.length === 0);
         $('#contact-items-list').innerHTML = items.map(contactItem).join('');
         // Line-size suggestions (a <datalist>), shared by all datasheets.
@@ -436,6 +447,7 @@
     /** "Tag number for all products" checkbox: checked if all items have it, indeterminate if only some. */
     function syncTagAll(items = listedItems()) {
         const all = $('#tag-all');
+        if (!all) return;
         const tagged = items.filter((item) => item.tag).length;
         all.checked = items.length > 0 && tagged === items.length;
         all.indeterminate = tagged > 0 && tagged < items.length;
@@ -576,6 +588,10 @@
 
     /** Changes the filters (patch = the changed fields), re-renders the finder and optionally scrolls to it. */
     function setFilter(patch, scroll) {
+        if (!onPage('products')) {
+            openFinder({ ...filters, ...patch });
+            return;
+        }
         Object.assign(filters, patch);
         renderFilterOptions();
         shown = PAGE_SIZE;
@@ -585,9 +601,36 @@
         $('#filter-family').value = filters.family;
         renderProducts();
         animateGrid = false;
+        syncFinderUrl();
         if (scroll) $('#products').scrollIntoView({ behavior: 'smooth' });
     }
     const resetFilters = () => setFilter({ ...EMPTY_FILTERS });
+
+    /** URL parameter of each filter (?q=rosemount&category=flow …). */
+    const FILTER_PARAMS = { text: 'q', category: 'category', tech: 'tech', family: 'family' };
+
+    /** The filters as URL parameters (empty filters left out, the language kept). */
+    function finderQuery(state) {
+        const params = new URLSearchParams();
+        Object.entries(FILTER_PARAMS).forEach(([key, param]) => { if (state[key]) params.set(param, state[key]); });
+        const lang = new URLSearchParams(location.search).get('lang');
+        if (lang) params.set('lang', lang);
+        const query = params.toString();
+        return query ? `?${query}` : '';
+    }
+
+    /** From the home page or the Applicator: open the product finder page with these filters. */
+    const openFinder = (state) => { location.href = `/products${finderQuery({ ...EMPTY_FILTERS, ...state })}`; };
+
+    /** Product finder page: keep the URL in step with the filters, so a search can be bookmarked or shared. */
+    const syncFinderUrl = () => history.replaceState(null, '', `${location.pathname}${finderQuery(filters)}${location.hash}`);
+
+    /** Product finder page: start with the filters from the URL (links from the menu, brands, search …). */
+    function filtersFromUrl() {
+        const params = new URLSearchParams(location.search);
+        Object.entries(FILTER_PARAMS).forEach(([key, param]) => { filters[key] = (params.get(param) || '').trim(); });
+        if (filters.category && !catalog.ehCategories.some((cat) => cat.id === filters.category)) filters.category = '';
+    }
 
     // ---------- Product details window ----------
     const closeIcon = () => `<button type="button" class="absolute top-3 right-3 bg-white/90 p-2 hover:text-brand-orange" data-close
@@ -961,6 +1004,11 @@
 
     /** Opens the Applicator with a variable preselected and runs the check right away. */
     function openApplicator(variable) {
+        if (!onPage('applicator')) {
+            const lang = new URLSearchParams(location.search).get('lang');
+            location.href = `/applicator?variable=${encodeURIComponent(variable)}${lang ? `&lang=${lang}` : ''}`;
+            return;
+        }
         $('#product-dialog').close();
         $('#s-variable').value = variable;
         updateConductivity();
@@ -1006,7 +1054,7 @@
             const counts = PORTFOLIO_BRANDS.filter((brand) => count(cat.id, brand))
                 .map((brand) => `${count(cat.id, brand)} ${shortBrand(brand)}`).join(' · ');
             return `
-            <a href="#products" class="mega-item" data-category="${esc(cat.id)}"><img src="${esc(cat.image)}" alt="">
+            <a href="/products?category=${esc(cat.id)}" class="mega-item" data-category="${esc(cat.id)}"><img src="${esc(cat.image)}" alt="">
                 <span><strong>${esc(cat.name)}</strong><small>${counts}</small></span></a>`;
         }).join('');
     }
@@ -1027,13 +1075,26 @@
         }).join('');
     }
 
+    /** Home page: one tile per product category (with its product count), each opening the finder in that category. */
+    function renderCategoryTiles() {
+        const count = (catId) => catalog.eh.filter((product) => product.category === catId).length;
+        $('#category-tiles').innerHTML = catalog.ehCategories.filter((cat) => count(cat.id)).map((cat) => `
+            <a href="/products?category=${esc(cat.id)}" class="cat-tile" data-category="${esc(cat.id)}">
+                <img src="${esc(cat.image)}" alt="" loading="lazy">
+                <span><strong>${esc(cat.name)}</strong><small>${T('{n} products', { n: fmt(count(cat.id)) })}</small></span>
+            </a>`).join('');
+    }
+
     /** Builds the parts of the page that only depend on the catalog (rendered once at start-up). */
     function buildStatic() {
         renderMegaMenu();
-        renderFilterOptions();
         $('#footer-products').innerHTML = catalog.ehCategories.map((cat) =>
-            `<li><a href="#products" class="hover:text-white" data-category="${esc(cat.id)}">${esc(cat.name)}</a></li>`).join('');
+            `<li><a href="/products?category=${esc(cat.id)}" class="hover:text-white" data-category="${esc(cat.id)}">`
+            + `${esc(cat.name)}</a></li>`).join('');
+        if (onPage('products')) renderFilterOptions();
+        if (!onPage('home')) return;
 
+        renderCategoryTiles();
         renderBrands();
 
         $('#industry-list').innerHTML = catalog.industries.map((industry) => `<button type="button" role="tab" id="ind-${esc(industry.id)}"
@@ -1246,7 +1307,7 @@
     /** Binds all page events except the contact form (bindContact). Called once the catalog is loaded. */
     function bindEvents() {
         document.addEventListener('click', onDocumentClick);
-        $('#industry-list').addEventListener('keydown', onIndustryKey);
+        if (onPage('home')) $('#industry-list').addEventListener('keydown', onIndustryKey);
 
         // Enter in an "Add" quantity field adds the product.
         document.addEventListener('keydown', (e) => {
@@ -1265,7 +1326,24 @@
         $('#inquiry-submit').addEventListener('click', () => $('#inquiry-dialog').close());
         setupDialogs();
 
-        // Filters
+        const closeMobileMenu = setupMobileMenu();
+        // Header search (desktop and mobile): a fresh search in the finder (opens the finder page from other pages).
+        ['#search-form', '#search-form-mobile'].forEach((sel) => $(sel).addEventListener('submit', (e) => {
+            e.preventDefault();
+            setFilter({ ...EMPTY_FILTERS, text: $('input', e.target).value.trim() }, true);
+            closeMobileMenu();
+        }));
+        if (onPage('products')) bindFinder();
+        if (onPage('applicator')) bindApplicator();
+        // Home page: the search box next to the category tiles.
+        $('#home-search')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            openFinder({ text: $('input', e.target).value.trim() });
+        });
+    }
+
+    /** Product finder page: filter inputs and "Show more". */
+    function bindFinder() {
         $('#filter-text').addEventListener('input', (e) => setFilter({ text: e.target.value.trim() }));
         $('#filter-tech').addEventListener('change', (e) => setFilter({ tech: e.target.value }));
         $('#filter-family').addEventListener('change', (e) => setFilter({ family: e.target.value }));
@@ -1276,15 +1354,10 @@
             renderProducts();
             animateGrid = false;
         });
-        const closeMobileMenu = setupMobileMenu();
-        // Header search (desktop and mobile): a fresh search in the finder.
-        ['#search-form', '#search-form-mobile'].forEach((sel) => $(sel).addEventListener('submit', (e) => {
-            e.preventDefault();
-            setFilter({ ...EMPTY_FILTERS, text: $('input', e.target).value.trim() }, true);
-            closeMobileMenu();
-        }));
+    }
 
-        // Applicator
+    /** Applicator page: the selection form. */
+    function bindApplicator() {
         $('#select-form').addEventListener('submit', (e) => {
             e.preventDefault();
             submitTo(e.target, '/api/applicator/select', renderSelection, '#select-result');
@@ -1425,25 +1498,53 @@
         rankFeatured();
     }
 
+    /** Applicator page: ?variable=level (from "Check in Applicator" on another page) preselects it and runs the check. */
+    function startApplicator() {
+        updateConductivity();
+        updateSizingForm();
+        const variable = new URLSearchParams(location.search).get('variable');
+        if (variable && $(`#s-variable option[value="${CSS.escape(variable)}"]`)) {
+            $('#s-variable').value = variable;
+            updateConductivity();
+            updateSizingForm();
+            $('#select-form').requestSubmit();
+        }
+    }
+
+    /** Marks the header link of the current page. */
+    function markCurrentNav() {
+        $$(`[data-nav="${PAGE}"]`).forEach((link) => link.setAttribute('aria-current', 'page'));
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
-        bindContact();
+        markCurrentNav();
+        if ($('#contact-form')) bindContact();
         try {
             // Catalog and translations load in parallel; both are needed before rendering.
             const [res] = await Promise.all([fetch(`/api/catalog?lang=${LANG}`), window.I18N.ready]);
             if (!res.ok) throw new Error();
             catalog = await res.json();
         } catch {
-            $('#catalog-error').classList.remove('hidden');
+            $('#catalog-error')?.classList.remove('hidden');
             return;
         }
         $('#year').textContent = new Date().getFullYear(); // after I18N.ready: the footer sentence is translated as one unit
         indexCatalog();
         buildStatic();
-        setupReveal();
         bindEvents();
-        updateConductivity();
-        updateSizingForm();
-        renderProducts();
+        if (onPage('products')) {
+            filtersFromUrl();
+            setFilter({});
+        }
+        if (onPage('applicator')) startApplicator();
         renderInquiry();
+        // Hand the catalog to the other scripts of the page (js/questionnaires.js).
+        window.VIS_CATALOG = catalog;
+        document.dispatchEvent(new CustomEvent('vis:catalog', { detail: catalog }));
+        // Coming from another page with /#section: the rendered content moved the section, so scroll to it again.
+        if (onPage('home') && /^#[\w-]+$/.test(location.hash) && !location.hash.startsWith('#q-')) {
+            $(location.hash)?.scrollIntoView({ behavior: 'instant' });
+        }
+        setupReveal();
     });
 })();

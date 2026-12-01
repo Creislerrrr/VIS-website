@@ -7,8 +7,8 @@
 //
 // Needs Node 22+ and Chromium (the static page is read in a real browser with the same code as js/i18n.js).
 // Sources of keys:
-//   - index.html: I18N.collect() on a freshly parsed copy of the page
-//   - frontend/js/main.js: T('…') calls · backend/server.js: t('…') calls
+//   - the pages (/, /products, /applicator, with their partials): I18N.collect() on a freshly parsed copy of each
+//   - frontend/js/main.js, frontend/js/questionnaires.js: T('…') calls · backend/server.js: t('…') calls
 //   - backend/lib/applicator.js: every quoted sentence (messages are also kept in maps)
 //   - catalog texts: localizeCatalog() from backend/lib/i18n.js with a recording translator
 // Flow: read keys from the source code → start the backend and a headless Chromium on a random port →
@@ -50,6 +50,7 @@ const sentences = (file) => [...withoutComments(read(file)).matchAll(new RegExp(
 
 const codeKeys = [
     ...literalCalls('frontend/js/main.js', 'T'),
+    ...literalCalls('frontend/js/questionnaires.js', 'T'),
     ...literalCalls('backend/server.js', 't'),
     ...literalCalls('backend/lib/applicator.js', 't'),
     ...sentences('backend/lib/applicator.js'),
@@ -94,7 +95,7 @@ async function readCatalogKeys() {
     return seen;
 }
 
-/** The static page keys: opens the site in Chromium (DevTools protocol) and runs I18N.collect() on index.html. */
+/** The static page keys: opens the site in Chromium (DevTools protocol) and runs I18N.collect() on every page. */
 async function readPageKeys() {
     const targets = await retry(async () => (await fetch(`http://127.0.0.1:${debugPort}/json`)).json());
     if (!targets) throw new Error('Chromium did not start (set CHROMIUM=/path/to/chromium)');
@@ -118,8 +119,12 @@ async function readPageKeys() {
     await sleep(2500); // let the page load js/i18n.js
     // A freshly parsed copy, so texts that main.js has already rendered into the page are not counted.
     const answer = await send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
-        const html = await (await fetch('/')).text();
-        return I18N.collect(new DOMParser().parseFromString(html, 'text/html'));
+        const keys = [];
+        for (const page of ['/', '/products', '/applicator']) {
+            const html = await (await fetch(page)).text();
+            keys.push(...I18N.collect(new DOMParser().parseFromString(html, 'text/html')));
+        }
+        return keys;
     })()` });
     const keys = answer.result.result.value;
     if (!Array.isArray(keys)) throw new Error('could not read the page: ' + JSON.stringify(answer.result));

@@ -1,0 +1,76 @@
+    <!-- partials/header.html: skip link, utility bar, main navigation, mobile menu (same on every page).
+         data-nav marks the link of a page; js/main.js sets aria-current on the one of the current page. -->
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[100] bg-brand-orange text-white px-4 py-2">Skip to content</a>
+
+    <header class="fixed w-full z-50 bg-white/95 backdrop-blur border-b border-brand-line">
+        <!-- Utility bar -->
+        <div class="hidden md:block bg-brand-surface border-b border-brand-line text-xs">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between">
+                <span>Supplier of only original brands &amp; products in Azerbaijan</span>
+                <div class="flex items-center gap-6">
+                    <a href="tel:+994120000000" class="hover:text-brand-orange-dark">+994 12 000 00 00</a>
+                    <a href="/#icss" class="hover:text-brand-orange-dark">Control &amp; Safety</a>
+                    <a href="/#services" class="hover:text-brand-orange-dark">Service &amp; Support</a>
+                    <a href="/#faq" class="hover:text-brand-orange-dark">FAQ</a>
+                    <div class="lang-switch" data-lang-switch data-i18n-skip role="group" aria-label="Language"></div>
+                </div>
+            </div>
+        </div>
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main">
+            <div class="flex justify-between h-16 items-center gap-4">
+                <a href="/" class="flex items-center gap-3 shrink-0 hover:opacity-85 transition-opacity" aria-label="VIS – Vantage Industrial Supply &amp; Services, home">
+                    <img src="/images/logo.png" alt="VIS" class="h-10 w-auto">
+                    <span lang="en" class="brand-lockup hidden sm:block lg:hidden xl:block border-l border-brand-line pl-3"><strong>VANTAGE</strong><small>Industrial Supply &amp; Services</small></span>
+                </a>
+
+                <div class="hidden lg:flex items-center gap-4 xl:gap-5 2xl:gap-6 text-sm font-medium text-brand-ink whitespace-nowrap">
+                    <div class="relative group">
+                        <a href="/products" class="nav-link flex items-center gap-1" data-nav="products">Products
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></a>
+                        <div class="mega-wrap absolute left-1/2 top-full pt-4">
+                            <div id="mega-menu" class="w-[34rem] bg-white border border-brand-line shadow-xl p-4 grid grid-cols-2 gap-1"></div>
+                        </div>
+                    </div>
+                    <a href="/applicator" class="nav-link" data-nav="applicator">Applicator</a>
+                    <a href="/#questionnaires" class="nav-link">Questionnaires</a>
+                    <a href="/#industries" class="nav-link">Industries</a>
+                    <a href="/#services" class="nav-link">Services</a>
+                    <a href="#contact" class="nav-link">Contact</a>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <form id="search-form" class="hidden md:flex lg:hidden xl:flex items-center border border-brand-line focus-within:border-brand-orange bg-brand-surface rounded-full pl-2" role="search">
+                        <label for="search-input" class="sr-only">Search products</label>
+                        <input id="search-input" type="search" placeholder="Search products, brands…" class="bg-transparent px-3 py-2 text-sm text-brand-ink w-32 2xl:w-36 focus:outline-none">
+                        <button class="pl-1 pr-3 text-brand-muted hover:text-brand-orange" aria-label="Search">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        </button>
+                    </form>
+                    <button id="inquiry-open" type="button" class="relative flex items-center gap-2 p-2 text-brand-ink hover:text-brand-orange" aria-label="Open inquiry list">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg><span class="hidden 2xl:inline text-sm font-medium">Inquiry</span>
+                        <span id="inquiry-count" class="absolute -top-0.5 left-6 min-w-[1.15rem] h-[1.15rem] px-1 rounded-full bg-brand-orange text-white text-[10px] font-bold flex items-center justify-center hidden">0</span>
+                    </button>
+                    <button id="menu-toggle" type="button" class="lg:hidden p-2 text-brand-ink hover:text-brand-orange" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    </button>
+                </div>
+            </div>
+        </nav>
+        <div id="mobile-menu" class="mobile-menu lg:hidden bg-white text-brand-ink font-medium" aria-hidden="true"><div><div class="px-4 py-4 space-y-1 border-t border-brand-line">
+            <form id="search-form-mobile" class="flex border border-brand-line rounded-full overflow-hidden mb-3" role="search">
+                <label for="search-input-mobile" class="sr-only">Search products</label>
+                <input id="search-input-mobile" type="search" placeholder="Search products, brands…" class="flex-1 px-3 py-2 text-sm focus:outline-none">
+                <button class="px-3 bg-brand-orange text-white text-sm">Search</button>
+            </form>
+            <a href="/" class="block py-2">Home</a>
+            <a href="/products" class="block py-2" data-nav="products">Products</a>
+            <a href="/applicator" class="block py-2" data-nav="applicator">Applicator</a>
+            <a href="/#questionnaires" class="block py-2">Questionnaires</a>
+            <a href="/#icss" class="block py-2">Control &amp; Safety</a>
+            <a href="/#industries" class="block py-2">Industries</a>
+            <a href="/#brands" class="block py-2">Brands</a>
+            <a href="/#services" class="block py-2">Services</a>
+            <a href="#contact" class="block py-2">Contact</a>
+            <div class="lang-switch pt-3" data-lang-switch data-i18n-skip role="group" aria-label="Language"></div>
+        </div></div></div>
+    </header>

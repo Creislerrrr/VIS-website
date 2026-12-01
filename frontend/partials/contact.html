@@ -1,0 +1,39 @@
+    <!-- partials/contact.html: the contact form with the inquiry list, at the end of every page (js/main.js → bindContact). -->
+    <section id="contact" class="py-20 section-warm border-t border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1fr_1.4fr] gap-10">
+            <div>
+                <p class="eyebrow">Contact</p>
+                <h2 class="section-title mb-4">Start your procurement</h2>
+                <p class="mb-8">Send us your requirements or your inquiry list. An engineer in Azerbaijan replies within one working day.</p>
+                <ul class="space-y-3 text-sm">
+                    <li><strong class="text-brand-ink">Office:</strong> Baku, Azerbaijan</li>
+                    <li><strong class="text-brand-ink">Phone:</strong> <a href="tel:+994120000000" class="hover:text-brand-orange-dark">+994 12 000 00 00</a></li>
+                    <li><strong class="text-brand-ink">Email:</strong> <a href="mailto:info@vis.az" class="hover:text-brand-orange-dark">info@vis.az</a></li>
+                </ul>
+            </div>
+            <form id="contact-form" class="bg-white border border-brand-line rounded-panel shadow-sm p-6 lg:p-8 space-y-5">
+                <div class="grid sm:grid-cols-2 gap-5">
+                    <div><label for="f-name" class="filter-label">Full name</label><input id="f-name" name="name" type="text" required autocomplete="name" class="field"></div>
+                    <div><label for="f-company" class="filter-label">Company</label><input id="f-company" name="company" type="text" required autocomplete="organization" class="field"></div>
+                </div>
+                <div><label for="f-email" class="filter-label">Email address</label><input id="f-email" name="email" type="email" required autocomplete="email" class="field"></div>
+                <div>
+                    <label for="f-project" class="filter-label">Project name / reference <span class="normal-case font-normal tracking-normal">optional</span></label>
+                    <input id="f-project" name="project" type="text" maxlength="160" class="field" placeholder="e.g. Sangachal Terminal upgrade, PO 4500-1234">
+                    <p class="text-xs mt-1">Your project name or internal reference, so we can match our quotation to it.</p>
+                </div>
+                <div id="contact-items" class="hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-1.5">
+                        <p class="filter-label !mb-0">Inquiry list</p>
+                        <label class="check text-sm"><input id="tag-all" type="checkbox"> Tag / reference number for all products</label>
+                    </div>
+                    <ul id="contact-items-list" class="text-sm border border-brand-line divide-y divide-brand-line"></ul>
+                    <datalist id="ds-line-sizes"></datalist>
+                </div>
+                <div><label for="f-message" class="filter-label">Project requirements</label><textarea id="f-message" name="message" rows="5" required class="field" placeholder="Process conditions, quantities, required approvals…"></textarea></div>
+                <input type="text" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+                <p id="form-status" class="text-sm hidden" role="status"></p>
+                <button type="submit" class="btn-primary">Submit inquiry</button>
+            </form>
+        </div>
+    </section>

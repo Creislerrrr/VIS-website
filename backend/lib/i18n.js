@@ -103,6 +103,25 @@ function localizeCatalog(catalog, t, ownIds = new Set()) {
         copy.info.service = copy.info.service.map((line) => t(line));
     }
 
+    // Online questionnaires: titles, field labels, help texts, option labels (the option values stay English)
+    if (copy.questionnaires) {
+        const q = copy.questionnaires;
+        translateProps(q, 'intro', 'contactTitle', 'positionsTitle', 'closingTitle');
+        q.groups.forEach((group) => translateProps(group, 'name'));
+        const translateField = (field) => {
+            translateProps(field, 'label', 'help', 'placeholder');
+            if (field.options) field.options = field.options.map(([value, text]) => [value, t(text)]);
+        };
+        [...q.contact, ...q.positions, ...q.closing].forEach(translateField);
+        q.forms.forEach((form) => {
+            translateProps(form, 'title', 'text');
+            form.sections.forEach((section) => {
+                translateProps(section, 'title');
+                section.fields.forEach(translateField);
+            });
+        });
+    }
+
     // Product type of every portfolio item (the line under the name, e.g. "Coriolis flowmeter"); the manufacturer's
     // product name stays. typeEn: the product-info texts are chosen by matching English patterns against the type.
     copy.eh.forEach((product) => {

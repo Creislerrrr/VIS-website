@@ -4,11 +4,17 @@
  * Start: `node backend/server.js` (env: PORT, default 3000 · HOST, default 127.0.0.1 · ADMIN_TOKEN for /api/inquiries).
  *
  * What it does:
- *  - serves the static site from ../frontend (index.html, js/, css/, images/, i18n/);
+ *  - serves the static site from ../frontend: three pages (/ = index.html, /products, /applicator), js/, css/,
+ *    images/, i18n/. HTML pages may contain <!-- @include partials/<name>.html --> lines (shared header, footer and
+ *    dialogs); they are replaced with the partial file before the page is sent;
  *  - GET  /api/catalog?lang=xx         the product catalog, translated (lib/i18n.js) and gzip-compressed;
  *  - POST /api/applicator/select       product selection ("Applicator"), see lib/applicator.js;
  *  - POST /api/applicator/sizing       sizing of one measured variable (flow, level, pressure …), see lib/applicator.js;
  *  - POST /api/contact                 validates a contact inquiry and appends it to data/inquiries.json;
+ *  - POST /api/questionnaire           validates a filled-in questionnaire (data/questionnaires.json) and stores it
+ *                                      in data/inquiries.json too (type "questionnaire");
+ *  - every stored inquiry / questionnaire is also emailed to MAIL_TO (default creislerrrr@gmail.com) when SMTP_*
+ *    is configured, see lib/mailer.js;
  *  - GET  /api/inquiries               all stored inquiries (needs "Authorization: Bearer <ADMIN_TOKEN>");
  *  - GET  /api/health                  { ok: true }.
  *
@@ -24,6 +30,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { applicate, size } = require('./lib/applicator');
 const { LANGS, pickLang, translator, localizeCatalog } = require('./lib/i18n');
+const mailer = require('./lib/mailer');
 
 // ---------- Configuration ----------
 const PORT = Number(process.env.PORT) || 3000;
@@ -37,6 +44,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 /** Request body limits in bytes (the contact form can carry several valve datasheets, so it gets more room). */
 const MAX_BODY = 20_000;
 const MAX_CONTACT_BODY = 60_000;
+const MAX_QUESTIONNAIRE_BODY = 60_000;
 
 // ---------- Catalog (built once at start-up) ----------
 /** Reads and parses one JSON file from backend/data. */
@@ -49,6 +57,16 @@ const readPortfolio = (file, brand) => readData(file).map((product) => ({ ...pro
 const CATALOG = readData('catalog.json');
 // Texts for the product details window (product lines, product types, categories).
 CATALOG.info = readData('product-info.json');
+
+// Online questionnaires (selection, datasheets, calibration). Options are written as plain English strings in the
+// file; here they become [value, label] pairs, so the label can be translated while the stored value stays English.
+CATALOG.questionnaires = readData('questionnaires.json');
+{
+    const q = CATALOG.questionnaires;
+    [...q.contact, ...q.positions, ...q.closing, ...q.forms.flatMap((form) => form.sections.flatMap((s) => s.fields))]
+        .filter((field) => field.options)
+        .forEach((field) => { field.options = field.options.map((option) => [option, option]); });
+}
 
 // Manufacturer portfolios shown in the product finder: Emerson (lead brand) first, then Endress+Hauser.
 // icss-products.json: DeltaV, AMS and FIELDVUE products from the ICSS specification (kept separate, because
@@ -270,6 +288,149 @@ function validate(body) {
     return { data };
 }
 
+// ---------- Questionnaire validation ----------
+/** Max. length of a short / long text answer and of a unit next to a number range. */
+const Q_TEXT = 300;
+const Q_LONG = 3000;
+const Q_UNIT = 30;
+
+/**
+ * Every field of one questionnaire, in form order: [{ field, section }]. q: the questionnaires block of a
+ * (translated) catalog, so labels and section titles are in that catalog's language.
+ */
+function questionnaireFields(q, form) {
+    const list = [];
+    const push = (section, fields) => fields.forEach((field) => list.push({ field, section }));
+    push(q.contactTitle, q.contact);
+    if (form.positions !== false) push(q.positionsTitle, q.positions);
+    form.sections.forEach((section) => push(section.title, section.fields));
+    push(q.closingTitle, q.closing.filter((field) => !field.groups || field.groups.includes(form.group)));
+    return list;
+}
+
+/** True if a field is shown for these answers (its "when" condition, if any, is met). */
+function fieldVisible(field, answers) {
+    if (!field.when) return true;
+    const value = answers[field.when.field];
+    const values = Array.isArray(value) ? value : [value];
+    return field.when.in.some((option) => values.includes(option));
+}
+
+/** A number answer → number, '' when empty, or NaN when it is not a valid number. */
+const toNumber = (value) => {
+    if (value === undefined || value === null || String(value).trim() === '') return '';
+    const number = Number(String(value).replace(',', '.'));
+    return Number.isFinite(number) ? number : NaN;
+};
+
+/**
+ * One cleaned answer → { value } (value '' / [] / {} when empty) or { error } (translated with t; label: the field
+ * label in the visitor's language).
+ * Unknown choice options are dropped instead of rejected, so an outdated browser draft never blocks a submission.
+ */
+function cleanAnswer(field, raw, t, label) {
+    const vars = { field: label };
+    switch (field.type) {
+        case 'number': {
+            const number = toNumber(raw);
+            if (Number.isNaN(number)) return { error: t('“{field}” must be a number.', vars) };
+            if (number !== '' && ((field.min !== undefined && number < field.min) || (field.max !== undefined && number > field.max))) {
+                return { error: t('“{field}” is out of range.', vars) };
+            }
+            return { value: number };
+        }
+        case 'choice': {
+            const known = field.options.some(([value]) => value === raw);
+            return { value: known ? raw : '' };
+        }
+        case 'multi': {
+            const picked = Array.isArray(raw) ? raw : [];
+            const values = field.options.map(([value]) => value).filter((value) => picked.includes(value));
+            return { value: field.max ? values.slice(0, field.max) : values };
+        }
+        case 'mnm':
+        case 'minmax': {
+            const input = raw && typeof raw === 'object' ? raw : {};
+            const out = {};
+            for (const part of field.type === 'mnm' ? ['min', 'nom', 'max'] : ['min', 'max']) {
+                const number = toNumber(input[part]);
+                if (Number.isNaN(number)) return { error: t('“{field}” must be a number.', vars) };
+                if (number !== '') out[part] = number;
+            }
+            if (out.min !== undefined && out.max !== undefined && out.min > out.max) {
+                return { error: t('“{field}”: the minimum cannot be higher than the maximum.', vars) };
+            }
+            const unit = field.units ? clean(input.unit, Q_UNIT) : '';
+            if (unit && Object.keys(out).length) out.unit = unit;
+            return { value: out };
+        }
+        case 'textarea':
+            return { value: clean(raw, Q_LONG) };
+        default:
+            return { value: clean(raw, Q_TEXT) };
+    }
+}
+
+const isEmptyAnswer = (value) => value === '' || (Array.isArray(value) && !value.length)
+    || (value && typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length);
+
+/** An answer as one line of text for the readable summary, e.g. "min 2 · nom 5 · max 8 bar". */
+function answerText(field, value) {
+    if (Array.isArray(value)) return value.join(', ');
+    if (typeof value === 'object') {
+        const parts = ['min', 'nom', 'max'].filter((part) => part in value).map((part) => `${part} ${value[part]}`);
+        return parts.join(' · ') + (value.unit ? ` ${value.unit}` : '');
+    }
+    return String(value);
+}
+
+/**
+ * Checks a questionnaire submission → { data } (cleaned entry) or { error } (message in the visitor's language).
+ * Hidden fields (their "when" condition is not met) are ignored, so answers of a branch the visitor left are dropped.
+ */
+function validateQuestionnaire(body) {
+    const lang = pickLang(body.lang);
+    const t = translator(lang);
+    const local = LOCAL[lang].catalog.questionnaires;
+    const form = CATALOG.questionnaires.forms.find((f) => f.id === body.form);
+    if (!form) return { error: t('Unknown questionnaire.') };
+    const localForm = local.forms.find((f) => f.id === form.id);
+    const raw = body.answers && typeof body.answers === 'object' ? body.answers : {};
+
+    const english = questionnaireFields(CATALOG.questionnaires, form);
+    const translated = questionnaireFields(local, localForm);
+    const answers = {};
+    const summary = [];
+    for (let i = 0; i < english.length; i++) {
+        const { field, section } = english[i];
+        if (!fieldVisible(field, raw)) continue;
+        const label = translated[i].field.label;
+        const { value, error } = cleanAnswer(field, raw[field.id], t, label);
+        if (error) return { error };
+        if (isEmptyAnswer(value)) {
+            if (field.required) return { error: t('Please fill in “{field}”.', { field: label }) };
+            continue;
+        }
+        if (field.type === 'email' && !EMAIL_RE.test(value)) return { error: t('Please enter a valid email address.') };
+        answers[field.id] = value;
+        summary.push([section, field.label, answerText(field, value)]);
+    }
+    return {
+        data: {
+            type: 'questionnaire',
+            form: form.id,
+            title: form.title,
+            lang,
+            name: answers.contact,
+            company: answers.company,
+            email: answers.email,
+            project: answers.project || '',
+            answers,
+            summary,
+        },
+    };
+}
+
 // ---------- API handlers ----------
 /** POST /api/contact: validate, store, log → 201 { ok, id } or 422 { error }. */
 async function handleContact(req, res) {
@@ -284,6 +445,23 @@ async function handleContact(req, res) {
     await saveInquiry(entry);
     const project = entry.project ? ` project "${entry.project}"` : '';
     console.log(`[contact] ${entry.receivedAt} ${entry.name} <${entry.email}> (${entry.company})${project}`);
+    const nameOf = (id) => ALL_PRODUCTS.find((product) => product.id === id)?.name || id;
+    mailer.notify(mailer.contactMail(entry, nameOf));
+    sendJson(res, 201, { ok: true, id: entry.id });
+}
+
+/** POST /api/questionnaire: validate, store with the inquiries, log → 201 { ok, id } or 422 { error }. */
+async function handleQuestionnaire(req, res) {
+    const { body, failed } = await readJsonBody(req, res, MAX_QUESTIONNAIRE_BODY);
+    if (failed) return;
+    if (body && body.website) return sendJson(res, 200, { ok: true }); // honeypot, see handleContact
+    const { error, data } = validateQuestionnaire(body || {});
+    if (error) return sendJson(res, 422, { error });
+
+    const entry = { id: Date.now().toString(36), receivedAt: new Date().toISOString(), ...data };
+    await saveInquiry(entry);
+    console.log(`[questionnaire] ${entry.receivedAt} ${entry.form} ${entry.name} <${entry.email}> (${entry.company})`);
+    mailer.notify(mailer.questionnaireMail(entry));
     sendJson(res, 201, { ok: true, id: entry.id });
 }
 
@@ -310,10 +488,28 @@ function handleCatalog(req, res, searchParams) {
 }
 
 // ---------- Static files ----------
+/** Clean page URLs → their HTML file (/products.html works as well). */
+const PAGES = { '/products': '/products.html', '/applicator': '/applicator.html' };
+/** <!-- @include partials/header.html --> inside a page: replaced by that file from frontend/partials. */
+const INCLUDE_RE = /^[ \t]*<!--\s*@include\s+(partials\/[\w-]+\.html)\s*-->[ \t]*$/gm;
+
+/** A page with its @include lines replaced by the partial files (read fresh, so edits show on the next reload). */
+async function renderPage(file) {
+    const html = await fsp.readFile(file, 'utf8');
+    const parts = await Promise.all([...html.matchAll(INCLUDE_RE)]
+        .map(async (match) => [match[0], await fsp.readFile(path.resolve(FRONTEND, match[1]), 'utf8')]));
+    return parts.reduce((page, [line, partial]) => page.replace(line, () => partial), html);
+}
+
 /** Sends a file from ../frontend (403 outside of it, 404 if missing). */
 async function serveStatic(req, res, pathname) {
-    let rel = decodeURIComponent(pathname);
+    let rel = decodeURIComponent(PAGES[pathname.replace(/\/$/, '')] || pathname);
     if (rel.endsWith('/')) rel += 'index.html';
+    // The partials are only used inside pages.
+    if (rel.startsWith('/partials/')) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        return res.end('Not found');
+    }
     const file = path.resolve(FRONTEND, '.' + rel);
     // Block "../" tricks: the resolved path must stay inside the frontend folder.
     if (!file.startsWith(FRONTEND + path.sep)) {
@@ -323,6 +519,16 @@ async function serveStatic(req, res, pathname) {
     try {
         const stat = await fsp.stat(file);
         if (!stat.isFile()) throw new Error();
+        if (path.extname(file) === '.html') {
+            const page = Buffer.from(await renderPage(file));
+            res.writeHead(200, {
+                'Content-Type': MIME['.html'],
+                'Content-Length': page.length,
+                'Cache-Control': 'no-cache',
+                'X-Content-Type-Options': 'nosniff',
+            });
+            return res.end(req.method === 'HEAD' ? undefined : page);
+        }
         // Always revalidate, so a changed file is picked up on the next reload (304 when unchanged).
         const etag = `"${stat.size.toString(36)}-${stat.mtimeMs.toString(36)}"`;
         if (req.headers['if-none-match'] === etag) {
@@ -358,6 +564,10 @@ const server = http.createServer(async (req, res) => {
             if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
             return await handleContact(req, res);
         }
+        if (pathname === '/api/questionnaire') {
+            if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
+            return await handleQuestionnaire(req, res);
+        }
         if (pathname === '/api/inquiries') {
             const authorized = ADMIN_TOKEN && req.headers.authorization === `Bearer ${ADMIN_TOKEN}`;
             if (!authorized) return sendJson(res, 401, { error: 'Unauthorized' });
@@ -371,4 +581,9 @@ const server = http.createServer(async (req, res) => {
     }
 });
 
-server.listen(PORT, HOST, () => console.log(`VIS website running at http://${HOST}:${PORT}`));
+server.listen(PORT, HOST, () => {
+    console.log(`VIS website running at http://${HOST}:${PORT}`);
+    console.log(mailer.mailEnabled()
+        ? `Inquiries are emailed to ${mailer.CONFIG.to} via ${mailer.CONFIG.host}:${mailer.CONFIG.port}`
+        : `Email notifications are off (set SMTP_HOST, SMTP_USER, SMTP_PASS; recipient ${mailer.CONFIG.to}), inquiries are only saved`);
+});

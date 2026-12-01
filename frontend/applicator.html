@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <!--
+        applicator.html: the VIS Applicator page (technology selection + sizing). Served at /applicator by
+        backend/server.js with the shared partials. js/main.js sends the form to POST /api/applicator/select and shows
+        the result; ?variable=flow|level|pressure|temperature|analysis preselects a variable and runs the check.
+    -->
+    <title>VIS Applicator – select and size your instrument</title>
+    <meta name="description" content="Rank the suitable measuring technologies for your process conditions and size them: pipe size, measuring range, sensor range and insertion length.">
+    <!-- @include partials/head.html -->
+</head>
+<body class="bg-brand-white text-brand-muted font-sans antialiased" data-page="applicator">
+    <!-- @include partials/header.html -->
+
+    <main id="main">
+    <!-- Page title -->
+    <section class="page-band pt-32 pb-10 lg:pt-40 border-b border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Applicator</span></nav>
+            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Select and size your instrument</h1>
+            <p class="max-w-3xl">Enter your process conditions and get the suitable technologies, ranked. Add your sizing values (flow rate, tank height, pipe size …) and every suitable technology is sized right away: pipe size for flowmeters, measuring range and probe length for level, sensor range for pressure, insertion length for temperature and the right assembly for analysis. Add the result to your inquiry list and our engineers confirm the final order code.</p>
+        </div>
+    </section>
+
+    <!-- Applicator -->
+    <section id="applicator" class="py-14 bg-brand-surface border-b border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <details class="info-box mb-8">
+                <summary>What do the fields mean? How does the Applicator work?</summary>
+                <div class="info-box-body">
+                    <ol class="info-steps">
+                        <li><strong>Process conditions:</strong> describe what you measure and in which conditions. The Applicator ranks every technology that can do it (best match first) and shows why the others are not suitable.</li>
+                        <li><strong>Sizing (optional):</strong> add flow rate, tank height or pipe size and each suitable technology is sized: pipe size, probe length, sensor range or insertion length.</li>
+                        <li><strong>Inquiry:</strong> add the result to your inquiry list. Our engineers check it and confirm the exact model and order code.</li>
+                    </ol>
+                    <div class="grid lg:grid-cols-2 gap-x-10 gap-y-6">
+                        <div><p class="info-title">1 · Process conditions</p><dl class="info-list">
+                        <div><dt>Measured variable</dt><dd>What you want to measure: <strong>flow</strong> (how much passes through a pipe), <strong>level</strong> (how full a tank or silo is), <strong>pressure</strong>, <strong>temperature</strong> or <strong>analysis</strong> (pH, conductivity, gas composition …).</dd></div>
+                        <div><dt>Medium</dt><dd>What is in the pipe or tank: liquid (water, oil, chemicals), gas, steam, slurry (liquid with solids, e.g. mud or pulp) or bulk solid (powder, grain, sand). It rules out technologies that cannot handle it.</dd></div>
+                        <div><dt>Temp. (°C)</dt><dd>The highest temperature of the medium during operation (not the ambient air). Technologies whose limit is too low are excluded.</dd></div>
+                        <div><dt>Pressure (bar)</dt><dd>The highest operating pressure in the pipe or tank (gauge, i.e. above atmospheric). For pressure measurement this value is also used to choose the sensor range.</dd></div>
+                        <div><dt>Conductivity (µS/cm)</dt><dd>Only for flow of liquids: how well the liquid conducts electricity. Electromagnetic flowmeters need at least 5 µS/cm. Tap water ≈ 500, demineralised water &lt; 1, oils ≈ 0. Leave it empty if you don't know.</dd></div>
+                        <div><dt>Hazardous area (Ex)</dt><dd>Tick it if the instrument is installed where explosive gas or dust can occur (refineries, gas plants, offshore). Only technologies with ATEX / IECEx versions are shown.</dd></div>
+                        <div><dt>Hygienic design</dt><dd>Tick it for food, beverage or pharma processes that need cleanable, 3-A / EHEDG-certified designs.</dd></div>
+                        </dl></div>
+                        <div><p class="info-title">2 · Sizing values</p><dl class="info-list">
+                        <div><dt>Flow (m³/h)</dt><dd>Your normal operating flow rate. Used to calculate the flow velocity and the best pipe size (DN) for each flowmeter type.</dd></div>
+                        <div><dt>Existing pipe</dt><dd>The nominal size (DN) of the pipe where the meter goes. We tell you if the meter can have the same size or needs reducers.</dd></div>
+                        <div><dt>Tank height (m)</dt><dd>Height of the tank or silo from the bottom to the top. Gives the measuring range, probe length or sensor range.</dd></div>
+                        <div><dt>Nozzle (m)</dt><dd>Height of the mounting nozzle on top of the tank (the pipe stub the instrument is screwed or flanged onto). Typically 0.1–0.3 m.</dd></div>
+                        <div><dt>Density (kg/m³)</dt><dd>Only for hydrostatic level: how heavy the liquid is. Water = 1000, diesel ≈ 840, sulphuric acid ≈ 1830.</dd></div>
+                        <div><dt>Max. differential pressure (mbar)</dt><dd>Only for DP transmitters (filter monitoring, flow via orifice, level in closed tanks): the largest pressure difference between the two sides.</dd></div>
+                        <div><dt>Pipe size (temperature / analysis)</dt><dd>The pipe the sensor is mounted in. Gives the insertion length of the thermometer, or the right assembly (bypass, inline, retractable) for analysis sensors.</dd></div>
+                        <div><dt>Velocity (m/s)</dt><dd>Optional, for temperature: how fast the medium flows. At high velocity the thermowell needs a strength calculation.</dd></div>
+                        <div><dt>Removable during operation</dt><dd>For analysis: tick it if the sensor must be taken out for cleaning or calibration without stopping the process.</dd></div>
+                        </dl>
+                        <p class="text-xs mt-3">Don't know a value? Leave it empty: you still get the technology ranking, and our engineers ask for the missing data.</p></div>
+                    </div>
+                </div>
+            </details>
+
+            <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                <form id="select-form" class="bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start">
+                    <p class="info-title !mb-0">1 · Process conditions</p>
+                    <div>
+                        <label for="s-variable" class="filter-label">Measured variable</label>
+                        <select id="s-variable" name="variable" class="field" required>
+                            <option value="flow">Flow</option><option value="level">Level</option><option value="pressure">Pressure</option>
+                            <option value="temperature">Temperature</option><option value="analysis">Analysis</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="s-medium" class="filter-label">Medium</label>
+                        <select id="s-medium" name="medium" class="field" required>
+                            <option value="liquid">Liquid</option><option value="gas">Gas</option><option value="steam">Steam</option>
+                            <option value="slurry">Slurry</option><option value="solid">Bulk solid</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label for="s-temp" class="filter-label">Temp. (°C)</label><input id="s-temp" name="temperature" type="number" step="any" value="80" class="field"></div>
+                        <div><label for="s-pressure" class="filter-label">Pressure (bar)</label><input id="s-pressure" name="pressure" type="number" step="any" value="10" class="field"></div>
+                    </div>
+                    <div id="s-conductivity-wrap">
+                        <label for="s-conductivity" class="filter-label">Conductivity <span class="normal-case">(µS/cm)</span> <span class="normal-case font-normal">optional</span></label>
+                        <input id="s-conductivity" name="conductivity" type="number" step="any" min="0" placeholder="e.g. 500 for tap water" class="field">
+                    </div>
+                    <label class="check"><input name="ex" type="checkbox"> Hazardous area (Ex) required</label>
+                    <label class="check"><input name="hygienic" type="checkbox"> Hygienic design required</label>
+
+                    <p class="info-title !mb-0 pt-3 border-t border-brand-line">2 · Sizing <span class="normal-case font-normal tracking-normal text-brand-muted">optional</span></p>
+                    <div class="space-y-4" data-for-var="flow">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label for="s-flow" class="filter-label">Flow (m³/h)</label><input id="s-flow" name="flow" type="number" step="any" min="0" value="45" class="field"></div>
+                            <div><label for="s-pipe" class="filter-label">Existing pipe</label><select id="s-pipe" name="pipeDn" class="field"><option value="">Not known</option><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100">DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></div>
+                        </div>
+                    </div>
+                    <div class="space-y-4 hidden" data-for-var="level">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label for="s-height" class="filter-label">Tank height (m)</label><input id="s-height" name="height" type="number" step="any" min="0" value="8" class="field"></div>
+                            <div><label for="s-nozzle" class="filter-label">Nozzle (m)</label><input id="s-nozzle" name="nozzle" type="number" step="any" min="0" value="0.2" class="field"></div>
+                        </div>
+                        <div><label for="s-density" class="filter-label">Density (kg/m³) <span class="normal-case font-normal">for hydrostatic</span></label><input id="s-density" name="density" type="number" step="any" min="100" value="1000" class="field"></div>
+                    </div>
+                    <div class="space-y-4 hidden" data-for-var="pressure">
+                        <p class="text-xs">The pressure above is used to size the pressure transmitter.</p>
+                        <div><label for="s-dp" class="filter-label">Max. differential pressure (mbar) <span class="normal-case font-normal">for DP</span></label><input id="s-dp" name="dp" type="number" step="any" min="0" placeholder="e.g. 250" class="field"></div>
+                    </div>
+                    <div class="space-y-4 hidden" data-for-var="temperature">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label for="s-tpipe" class="filter-label">Pipe size</label><select id="s-tpipe" name="pipeDn" class="field"><option value="">Not known</option><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100" selected>DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></div>
+                            <div><label for="s-vel" class="filter-label">Velocity (m/s)</label><input id="s-vel" name="velocity" type="number" step="any" min="0" placeholder="optional" class="field"></div>
+                        </div>
+                    </div>
+                    <div class="space-y-4 hidden" data-for-var="analysis">
+                        <div><label for="s-apipe" class="filter-label">Pipe size</label><select id="s-apipe" name="pipeDn" class="field"><option value="">Not known</option><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100" selected>DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></div>
+                        <label class="check"><input name="cleaning" type="checkbox"> Sensor must be removable during operation</label>
+                    </div>
+                    <button class="btn-primary w-full">Find &amp; size</button>
+                </form>
+                <div id="select-result" aria-live="polite">
+                    <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your conditions and press <strong class="text-brand-ink">Find &amp; size</strong>.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- From the Applicator to a full questionnaire -->
+    <section class="py-14">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="q-cta">
+                <div>
+                    <p class="eyebrow">Questionnaires</p>
+                    <h2 class="text-2xl font-bold text-brand-ink mb-2">Need an exact quotation? Send us the full process data</h2>
+                    <p class="max-w-2xl">The Applicator gives a first choice. For the final order code our engineers need the complete data of each measuring point: fill in the questionnaire for your measured variable online.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/#q-flow" class="btn-small">Flow</a>
+                    <a href="/#q-level" class="btn-small">Level</a>
+                    <a href="/#q-pressure" class="btn-small">Pressure</a>
+                    <a href="/#q-temperature" class="btn-small">Temperature</a>
+                    <a href="/#q-analysis" class="btn-small">Analysis</a>
+                    <a href="/#questionnaires" class="btn-primary">All questionnaires</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- @include partials/contact.html -->
+    </main>
+
+    <!-- @include partials/footer.html -->
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

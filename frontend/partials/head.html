@@ -1,0 +1,29 @@
+    <!-- partials/head.html: shared <head> content of every page (inserted by backend/server.js, see @include). -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <!-- Russian / Azerbaijani: keep the page hidden until js/i18n.js has translated it (no flash of English). -->
+    <script>
+        try {
+            var l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('vis-lang') || (navigator.language || '').slice(0, 2);
+            if (l === 'ru' || l === 'az') { document.documentElement.classList.add('i18n-pending'); setTimeout(function () { document.documentElement.classList.remove('i18n-pending'); }, 3000); }
+        } catch (e) { /* show the page in English */ }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            orange: '#DF6C1F', 'orange-dark': '#B4520F', 'orange-soft': '#FDF1E7',
+                            slate: '#3A4454', ink: '#263040', muted: '#5E6878', line: '#E5E8ED', surface: '#F5F7FA', warm: '#FBF8F4', white: '#FFFFFF'
+                        }
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/styles.css">

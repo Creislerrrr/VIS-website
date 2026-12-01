@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <!--
+        products.html: the product finder page (Emerson + Endress+Hauser portfolio). Served at /products by
+        backend/server.js, which also inserts the shared partials (partials/head.html, header.html, footer.html).
+        The filters and the product grid are filled by js/main.js from the catalog; filters can come from the URL
+        (?category= ?q= ?tech= ?family=) and the URL follows the filters. Translations: see the comment in index.html.
+    -->
+    <title>Product finder – VIS</title>
+    <meta name="description" content="Find Emerson and Endress+Hauser instruments, analyzers, valves and actuators by category, technology or product line.">
+    <!-- @include partials/head.html -->
+</head>
+<body class="bg-brand-white text-brand-muted font-sans antialiased" data-page="products">
+    <!-- @include partials/header.html -->
+
+    <main id="main">
+    <!-- Page title -->
+    <section class="page-band pt-32 pb-10 lg:pt-40 border-b border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Products</span></nav>
+            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Product finder</h1>
+            <p class="max-w-3xl">Instruments, analyzers, valves and actuators from Emerson (Rosemount, Micro Motion, Fisher, Keystone and more) and Endress+Hauser, all available through VIS. Filter by category, technology or product line, open the details and add products to your inquiry list.</p>
+        </div>
+    </section>
+
+    <!-- Products -->
+    <section id="products" class="py-14">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <p class="text-sm">Emerson products first; other brands are listed under <a href="/#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
+                <p id="product-summary" class="text-sm font-medium text-brand-ink" aria-live="polite"></p>
+            </div>
+
+            <div class="grid lg:grid-cols-[16rem_1fr] gap-8">
+                <!-- Filters -->
+                <aside class="space-y-6" aria-label="Product filters">
+                    <div>
+                        <label for="filter-text" class="filter-label">Search</label>
+                        <input id="filter-text" type="search" placeholder="e.g. Rosemount 3051, Promag, pH sensor" class="field">
+                    </div>
+                    <fieldset>
+                        <legend class="filter-label">Category</legend>
+                        <div id="filter-category" class="flex flex-wrap lg:flex-col gap-2"></div>
+                    </fieldset>
+                    <div>
+                        <label for="filter-tech" class="filter-label">Technology</label>
+                        <select id="filter-tech" class="field"><option value="">All technologies</option></select>
+                    </div>
+                    <div>
+                        <label for="filter-family" class="filter-label">Product line</label>
+                        <select id="filter-family" class="field"><option value="">All product lines</option></select>
+                    </div>
+                    <button id="filter-reset" type="button" class="text-sm font-medium text-brand-orange-dark hover:underline">Reset filters</button>
+                </aside>
+
+                <div>
+                    <div id="product-grid" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+                    <div class="text-center mt-8"><button id="product-more" type="button" class="btn-secondary hidden"></button></div>
+                    <p id="product-empty" class="hidden border border-dashed border-brand-line p-10 text-center">No products match these filters. <button type="button" class="text-brand-orange-dark font-medium hover:underline" data-reset>Reset filters</button></p>
+                    <p id="catalog-error" class="hidden border border-red-200 bg-red-50 text-red-700 p-6">The product catalog could not be loaded. Please start the site with <code>npm start</code> and open it via the local server.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- @include partials/contact.html -->
+    </main>
+
+    <!-- @include partials/footer.html -->
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>
