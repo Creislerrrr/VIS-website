@@ -33,7 +33,7 @@
                     The right instrument for every process in <span class="text-brand-orange">Azerbaijan, Georgia and Central Asia</span>
                 </h1>
                 <p class="text-lg mb-8 max-w-xl">
-                    Your process and your requirements come first. We choose the instrument that fits best from Emerson, Endress+Hauser and more leading brands, weighing technology, quality and cost of ownership, with our online Applicator and local and international engineering support.
+                    Your process and your requirements come first. We choose the instrument that fits best from eleven leading manufacturers, weighing technology, quality and cost of ownership, with our online Applicator and local and international engineering support.
                 </p>
                 <div class="flex flex-wrap gap-3">
                     <a href="/applicator" class="btn-primary">Find the right instrument</a>
@@ -60,7 +60,7 @@
     <!-- Quick access tiles -->
     <section class="section-warm border-b border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <a href="/products" class="quick-tile"><span class="quick-icon"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span><span><strong>Product finder</strong><small>1,000+ Emerson &amp; E+H products</small></span></a>
+            <a href="/products" class="quick-tile"><span class="quick-icon"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span><span><strong>Product finder</strong><small>1,000+ products</small></span></a>
             <a href="/applicator" class="quick-tile"><span class="quick-icon"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 20h16M6 16l4-6 4 3 5-8"/></svg></span><span><strong>Applicator</strong><small>Selection &amp; sizing tools</small></span></a>
             <a href="#questionnaires" class="quick-tile"><span class="quick-icon"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 4h6v2H9zM7 5H5v16h14V5h-2M8 11l1.5 1.5L12 10M8 16l1.5 1.5L12 15M14 11h3M14 16h3"/></svg></span><span><strong>Questionnaires</strong><small>16 forms, filled in online</small></span></a>
             <a href="#services" class="quick-tile"><span class="quick-icon"><svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span><strong>Service</strong><small>Calibration, repair, training</small></span></a>
@@ -74,7 +74,7 @@
                 <div>
                     <p class="eyebrow">Product finder</p>
                     <h2 class="section-title">Products from our partners</h2>
-                    <p class="mt-2 max-w-2xl">Instruments, analyzers, valves and actuators from Emerson (Rosemount, Micro Motion, Fisher, Keystone and more) and Endress+Hauser, all available through VIS. We recommend what suits your application best. Other brands are listed under <a href="#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
+                    <p class="mt-2 max-w-2xl">Instruments, analyzers, valves and actuators from our partner manufacturers, all available through VIS. We recommend what suits your application best, whatever the brand. All manufacturers are listed under <a href="#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
                 </div>
                 <form id="home-search" class="flex w-full lg:w-96 shrink-0 border border-brand-line focus-within:border-brand-orange rounded-full overflow-hidden bg-white" role="search">
                     <label for="home-search-input" class="sr-only">Search products</label>
@@ -145,15 +145,18 @@
         </div>
     </section>
 
-    <!-- Industries -->
+    <!-- Industries: one card per industry (backend/data/industries.json); details on /industries -->
     <section id="industries" class="py-20 bg-brand-surface border-y border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <p class="eyebrow">Industries</p>
-            <h2 class="section-title mb-10">From Caspian upstream to municipal water</h2>
-            <div class="grid lg:grid-cols-[18rem_1fr] gap-8">
-                <div id="industry-list" role="tablist" aria-label="Industries" aria-orientation="vertical" class="flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0"></div>
-                <div id="industry-panel" class="border border-brand-line rounded-panel shadow-sm p-6 lg:p-8" role="tabpanel"></div>
+            <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-10">
+                <div>
+                    <p class="eyebrow">Industries</p>
+                    <h2 class="section-title mb-3">From Caspian upstream to municipal water</h2>
+                    <p class="max-w-3xl">Every industry has its own measuring tasks. Choose yours to see the typical applications, the technologies we recommend for them and the matching questionnaires.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0"><a href="/industries#guide" class="btn-primary">Help me choose</a><a href="/industries" class="btn-secondary">All industries</a></div>
             </div>
+            <div id="industry-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
         </div>
     </section>
 
@@ -162,7 +165,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-2 mb-8">
                 <div><p class="eyebrow">Brands</p><h2 class="section-title">One partner, eleven manufacturers</h2></div>
-                <p class="text-sm max-w-md">Emerson, Endress+Hauser and selected product families from nine more manufacturers, all trusted partners of VIS. Click a brand for details.</p>
+                <p class="text-sm max-w-md">Eleven manufacturers, all trusted partners of VIS. We pick the brand that suits your application. Click a brand for its products.</p>
             </div>
             <div id="brand-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
         </div>

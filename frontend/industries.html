@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <!--
+        industries.html: the industries page (/industries?id=oil-gas …). Served by backend/server.js with the shared
+        partials. On top a guided choice for non-experts (#guide: industry → what to measure → application → products
+        or Applicator with preset). Below, js/main.js renders the industry list and the chosen industry (segments, challenges, typical
+        applications with recommended technologies, product families) from backend/data/industries.json. Each
+        application links to the Applicator (preset conditions) and to its questionnaire on the home page.
+    -->
+    <title>Industries – VIS</title>
+    <meta name="description" content="Instrumentation for oil and gas, refining, chemicals, power, hydrogen, water, food, life sciences, mining, pulp and paper, marine and utilities: typical applications and recommended technologies.">
+    <!-- @include partials/head.html -->
+</head>
+<body class="bg-brand-white text-brand-muted font-sans antialiased" data-page="industries">
+    <!-- @include partials/header.html -->
+
+    <main id="main">
+    <!-- Page title -->
+    <section class="page-band pt-32 pb-10 lg:pt-40 border-b border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Industries</span></nav>
+            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Industries</h1>
+            <p class="max-w-3xl">We start from your application, not from a catalogue: for each industry the typical measuring tasks, what makes them difficult and the technologies that solve them, from any of our partner manufacturers.</p>
+        </div>
+    </section>
+
+    <!-- Guided choice: industry → what to measure → application → products / Applicator (js/main.js → guide) -->
+    <section id="guide" class="py-14 bg-brand-surface border-b border-brand-line">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <p class="eyebrow">Not sure what you need?</p>
+            <h2 class="section-title mb-2">Find your solution in a few clicks</h2>
+            <p class="max-w-3xl mb-8">No technical knowledge needed: answer a few simple questions and we take you to the matching products, or to the Applicator with everything already filled in.</p>
+            <ol id="guide-steps" class="guide-steps" aria-label="Steps"></ol>
+            <div id="guide-panel" class="guide-panel" aria-live="polite"></div>
+        </div>
+    </section>
+
+    <section id="industries" class="py-14">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
+            <p class="eyebrow">In detail</p>
+            <h2 class="section-title">All industries in detail</h2>
+        </div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[17rem_1fr] gap-10">
+            <nav aria-label="Industries" class="min-w-0"><div id="ind-nav" class="ind-nav"></div></nav>
+            <article id="ind-detail" class="min-w-0" aria-live="polite"></article>
+        </div>
+    </section>
+
+    <!-- @include partials/contact.html -->
+    </main>
+
+    <!-- @include partials/footer.html -->
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

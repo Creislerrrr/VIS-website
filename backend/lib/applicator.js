@@ -717,6 +717,113 @@ function sizeAnalysis(input) {
 }
 
 // ---------- Entry points ----------
+// ---------- DP flow sizing (orifice plate, ISO 5167-2 simplified) ----------
+// Q = C / √(1 − β⁴) · ε · π/4 · d² · √(2 Δp / ρ), with the discharge coefficient C ≈ 0.6 (sharp-edged orifice,
+// flange tappings, high Reynolds number). Guidance only: the final bore is calculated by the manufacturer.
+const ORIFICE_C = 0.6;
+const BETA_MIN = 0.2;
+const BETA_MAX = 0.75;
+const BETA_IDEAL = [0.4, 0.65]; // best accuracy and acceptable pressure loss
+const DEFAULT_DESIGN_DP_MBAR = 250;
+const MIN_REYNOLDS = 5000; // ISO 5167-2 lower limit for orifices (≥ 10 000 recommended)
+const GOOD_REYNOLDS = 10000;
+// Isentropic exponent κ for the expansibility factor of gases and steam.
+const KAPPA = { gas: 1.4, steam: 1.3 };
+const ATMOSPHERE_BAR = 1.013;
+// Straight lengths in pipe diameters (ISO 5167-2, after a single 90° bend, no flow conditioner) by β.
+const ORIFICE_RUNS = [[0.2, 6, 4], [0.4, 16, 6], [0.5, 22, 6], [0.6, 42, 7], [0.67, 44, 7], [0.75, 44, 8]];
+
+/** Expansibility factor ε of an orifice (1 for liquids). */
+function expansibility(beta, dpMbar, staticBar, medium) {
+    const kappa = KAPPA[medium];
+    if (!kappa || staticBar === null) return 1;
+    const p1 = staticBar + ATMOSPHERE_BAR; // bar absolute
+    const ratio = Math.max(0.01, 1 - dpMbar / 1000 / p1);
+    return 1 - (0.351 + 0.256 * beta ** 4 + 0.93 * beta ** 8) * (1 - ratio ** (1 / kappa));
+}
+
+/** Flow in m³/h through an orifice with this β at this differential pressure. */
+function orificeFlow(beta, pipeMm, dpMbar, density, staticBar, medium) {
+    const d = beta * pipeMm / 1000; // bore in m
+    const eps = expansibility(beta, dpMbar, staticBar, medium);
+    const q = ORIFICE_C / Math.sqrt(1 - beta ** 4) * eps * Math.PI / 4 * d ** 2 * Math.sqrt(2 * dpMbar * 100 / density);
+    return q * SECONDS_PER_HOUR;
+}
+
+/** DP flow: β ratio and bore for the design differential pressure, pressure loss, straight runs, DP transmitter range. */
+function sizeDpFlow(input) {
+    const t = translator(input.lang);
+    const medium = ['liquid', 'gas', 'steam'].includes(input.medium) ? input.medium : 'liquid';
+    const flow = num(input.flow);
+    const density = num(input.density);
+    const pipe = num(input.pipeId) || num(input.pipeDn);
+    const dp = isFilled(input.dp) ? num(input.dp) : DEFAULT_DESIGN_DP_MBAR;
+    const staticBar = isFilled(input.staticPressure) ? num(input.staticPressure) : null;
+    const viscosity = isFilled(input.viscosity) ? num(input.viscosity) : null; // mPa·s (cP)
+
+    const err = positive(flow, MAX_FLOW_M3H, t('Please enter a flow rate greater than 0 m³/h.'), t('Flow rate is out of range.'))
+        || positive(density, 25000, t('Please enter the density at operating conditions in kg/m³.'), t('The density is out of range.'))
+        || positive(pipe, 3000, t('Please enter the pipe inner diameter or choose a pipe size.'), t('The pipe diameter is out of range.'))
+        || positive(dp, 10000, t('Please enter a design differential pressure in mbar greater than 0.'), t('The design differential pressure is out of range (max. {max} mbar).', { max: 10000 }));
+    if (err) return { error: err };
+
+    // β grows with the flow: bisection between the limits of the standard.
+    const flowAt = (beta) => orificeFlow(beta, pipe, dp, density, staticBar, medium);
+    if (flow > flowAt(BETA_MAX)) {
+        return { error: t('The flow is too high for this pipe at {dp} mbar: choose a higher differential pressure or a larger pipe.', { dp }) };
+    }
+    if (flow < flowAt(BETA_MIN)) {
+        return { error: t('The flow is too low for this pipe at {dp} mbar: choose a lower differential pressure or a smaller pipe.', { dp }) };
+    }
+    let lo = BETA_MIN;
+    let hi = BETA_MAX;
+    for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (flowAt(mid) < flow) lo = mid; else hi = mid;
+    }
+    const beta = (lo + hi) / 2;
+    const bore = beta * pipe;
+    const cb2 = ORIFICE_C * beta ** 2;
+    const root = Math.sqrt(1 - beta ** 4 * (1 - ORIFICE_C ** 2));
+    const loss = (root - cb2) / (root + cb2) * dp;
+    const runs = ORIFICE_RUNS.find(([b]) => b >= beta) || ORIFICE_RUNS.at(-1);
+    const transmitter = nextUp(DP_RANGES_MBAR, dp);
+    const velocity = flow / SECONDS_PER_HOUR / (Math.PI * (pipe / 1000) ** 2 / 4);
+
+    const out = {
+        variable: 'dpflow',
+        technology: 'dp-flow',
+        headline: t('Orifice bore {bore} mm (β = {beta})', { bore: round(bore, 1), beta: round(beta, 3) }),
+        summary: [
+            [t('Max. flow'), `${flow} m³/h`],
+            [t('Pipe inner diameter'), `${pipe} mm`],
+            [t('Design differential pressure'), `${dp} mbar`],
+            [t('β ratio (bore / pipe)'), String(round(beta, 3))],
+            [t('Orifice bore'), `${round(bore, 1)} mm`],
+            [t('Permanent pressure loss'), `≈ ${Math.round(loss)} mbar`],
+            [t('Velocity in the pipe'), `${round(velocity, 2)} m/s`],
+            [t('Straight runs'), t('{up} × D upstream, {down} × D downstream (after a single 90° bend)', { up: runs[1], down: runs[2] })],
+            [t('DP transmitter range'), transmitter ? `0 … ${pressureLabel(transmitter)}` : '–'],
+        ],
+        notes: [],
+    };
+    if (beta < BETA_IDEAL[0] || beta > BETA_IDEAL[1]) {
+        out.notes.push(t('β is outside the preferred range 0.4–0.65: adjust the differential pressure for better accuracy.'));
+    }
+    if (viscosity) {
+        const re = density * velocity * (pipe / 1000) / (viscosity / 1000);
+        out.summary.push([t('Reynolds number'), Math.round(re).toLocaleString('en-US')]);
+        if (re < MIN_REYNOLDS) out.notes.push(t('The Reynolds number is below 5,000: an orifice is not suitable, consider a Coriolis or a wedge meter.'));
+        else if (re < GOOD_REYNOLDS) out.notes.push(t('Low Reynolds number: the uncertainty of the discharge coefficient increases.'));
+    }
+    if (KAPPA[medium] && staticBar === null) {
+        out.notes.push(t('Gas / steam: enter the static pressure, so the expansibility factor is taken into account.'));
+    }
+    out.notes.push(t('Flow is proportional to the square root of the differential pressure: the useful flow turndown is about 4:1 to 5:1 per transmitter.'));
+    out.notes.push(t('Simplified calculation (C = 0.6, ISO 5167-2); the final bore is calculated by the manufacturer.'));
+    return out;
+}
+
 /**
  * Size one technology with the Applicator inputs. Returns null when the technology has no sizing
  * or the sizing values were left empty (sizing is optional).
@@ -798,6 +905,7 @@ function size(input) {
     if (variable === 'pressure') return sizePressure(input);
     if (variable === 'temperature') return sizeTemperature(input);
     if (variable === 'analysis') return sizeAnalysis(input);
+    if (variable === 'dpflow') return sizeDpFlow(input);
     return { error: translator(input.lang)('Please choose a measured variable.') };
 }
 
@@ -810,6 +918,7 @@ module.exports = {
     sizePressure,
     sizeTemperature,
     sizeAnalysis,
+    sizeDpFlow,
     size,
     MEDIA,
     VARIABLES,

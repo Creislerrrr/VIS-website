@@ -61,10 +61,9 @@
     /** Technology families only, by id (portfolio items point to them via `tech`). */
     const techById = new Map();
 
-    // Emerson is the lead brand: its products come first in the finder and in every product list.
-    const LEAD_BRAND = 'Emerson';
-    /** Brands whose full portfolio is in the product finder (the other brands only appear as technology families). */
-    const PORTFOLIO_BRANDS = ['Emerson', 'Endress+Hauser'];
+    // All partner brands are treated the same: no brand is sorted first or highlighted.
+    /** Brands whose product portfolio is loaded into the product finder (the others appear as technology families). */
+    const portfolioBrands = () => catalog.brands.filter((brand) => catalog.eh.some((product) => product.brand === brand));
 
     /** Product finder filters: free text, category, technology, product line. */
     const EMPTY_FILTERS = { text: '', category: '', tech: '', family: '' };
@@ -493,8 +492,7 @@
 
     /** Sort order of the finder and of every product list; each rule only decides when the ones before are equal. */
     const finderOrder = (a, b) =>
-        ((a.brand !== LEAD_BRAND) - (b.brand !== LEAD_BRAND)) // Emerson first
-        || (Boolean(b.featured) - Boolean(a.featured)) // then featured family pages …
+        (Boolean(b.featured) - Boolean(a.featured)) // featured family pages first …
         || ((featuredRank.get(a.id) ?? 0) - (featuredRank.get(b.id) ?? 0)) // … taking turns by category
         || (Boolean(b.image) - Boolean(a.image)) // then products with a photo
         || (isLegacy(a) - isLegacy(b)) // current models before older generations
@@ -515,8 +513,9 @@
     /** One product card in the finder grid. `delayStep` orders the fade-in animation. */
     function productCard(product, delayStep) {
         const id = esc(product.id);
-        // The product-line tag is only useful for Emerson (E+H line names are already in the product name).
-        const lineTag = product.family && product.brand === LEAD_BRAND && product.family !== product.brand
+        // The product-line tag, unless the line name is already part of the product name.
+        const lineTag = product.family && product.family !== product.brand
+            && !product.name.toLowerCase().includes(product.family.toLowerCase())
             ? `<span class="tag">${esc(product.family)}</span>` : '';
         const orderTag = product.order ? `<span class="tag">${T('Order code {code}', { code: esc(product.order) })}</span>` : '';
         return `<article class="card${animateGrid ? ' anim-in' : ''}" style="--i:${delayStep}">
@@ -663,7 +662,11 @@
     }
 
     /** Names of the given industry ids, in catalog order. */
-    const industryNames = (ids) => catalog.industries.filter((industry) => ids?.includes(industry.id)).map((industry) => industry.name);
+    /** Names of the industries that use a technology (listed as a recommended product or in one of their applications). */
+    const industryNames = (techId) => catalog.industries
+        .filter((industry) => industry.products.includes(techId)
+            || industry.applications.some((application) => application.technologies.includes(techId)))
+        .map((industry) => industry.name);
 
     /** Lower-cases the first letter for use mid-sentence; keeps acronyms (BPCS, pH …) and names from the product name. */
     function lowerFirst(text, productName) {
@@ -716,7 +719,7 @@
             [T('Hygienic design'), tech?.hygienic ? T('Versions available') : ''],
         ].filter(([, value]) => value);
 
-        const industries = industryNames(tech?.industries);
+        const industries = tech ? industryNames(tech.id) : [];
         return { tech, paragraphs, specs, industries };
     }
 
@@ -768,9 +771,9 @@
             </div>`);
     }
 
-    /** Links to the portfolio items of a technology, one line per brand (Emerson first), at most `limit` per brand. */
+    /** Links to the portfolio items of a technology, one line per brand, at most `limit` per brand. */
     function portfolioLinks(techId, limit = 6) {
-        return PORTFOLIO_BRANDS.map((brand) => {
+        return portfolioBrands().map((brand) => {
             const items = portfolioFor(techId, brand);
             if (!items.length) return '';
             // Lead with the main product line of this technology (e.g. Promass before Cubemass).
@@ -792,9 +795,14 @@
         }).join('');
     }
 
-    /** Brand window for brands without a full portfolio: the technology families we supply from them. */
+    /** Brand window: the technology families we supply from the brand, and its products in the finder (if loaded). */
     function openBrand(brand) {
-        const families = catalog.products.filter((product) => product.brands.includes(brand));
+        const families = brandFamilies(brand);
+        const portfolio = brandPortfolio(brand).length;
+        const finderLink = portfolio
+            ? `<a href="/products?q=${encodeURIComponent(brand)}" class="btn-small inline-block mt-4">`
+                + `${T('Show all {n} {brand} products', { n: fmt(portfolio), brand: esc(brand) })}</a>`
+            : '';
         const tiles = families.map((product) => `<button type="button"
                 class="text-left border border-brand-line hover:border-brand-orange flex gap-3 items-center p-2"
                 data-details="${esc(product.id)}">
@@ -803,7 +811,7 @@
         const intro = T('Product families we supply from {brand}. Send us the order code or your requirements for a quotation.', { brand: esc(brand) });
         showProductDialog(`<div class="relative p-6 pr-14 border-b border-brand-line">${closeIcon()}
                 <p class="eyebrow">${T('Brand')}</p><h2 id="pd-title" class="text-2xl font-bold text-brand-ink mb-2">${esc(brand)}</h2>
-                <p>${intro}</p></div>
+                <p>${intro}</p>${finderLink}</div>
             <div class="p-6"><div class="grid sm:grid-cols-2 gap-3">${tiles}</div></div>`);
     }
 
@@ -815,7 +823,7 @@
         const product = byId.get(id);
         if (isPortfolio(product)) return openPortfolio(product);
 
-        const industries = industryNames(product.industries);
+        const industries = industryNames(product.id);
         const specs = [
             [T('Media'), product.media.map(mediumLabel).join(', ')],
             [T('Max. process temperature'), product.tempMax != null ? `${product.tempMax} °C` : null],
@@ -935,7 +943,7 @@
     }
 
     /** Sizing of one recommended technology: key result on top, the details (table, notes) folded away. */
-    function sizingBlock(sizing) {
+    function sizingBlock(sizing, open = false) {
         if (!sizing) return '';
         const isFlow = sizing.variable === 'flow';
         let headline;
@@ -961,7 +969,7 @@
         return `<div class="sizing ${failed ? 'sizing-fail' : ''}">
             <p class="text-xs font-semibold uppercase tracking-wider text-brand-orange-dark">${T('Sizing')}</p>
             <p class="font-bold text-brand-ink">${esc(headline)}</p>${sub ? `<p class="text-sm">${esc(sub)}</p>` : ''}${pipeNote}
-            <details class="mt-2"><summary class="cursor-pointer text-sm font-semibold text-brand-ink">${T('Sizing details')}</summary>
+            <details class="mt-2"${open ? ' open' : ''}><summary class="cursor-pointer text-sm font-semibold text-brand-ink">${T('Sizing details')}</summary>
                 <div class="overflow-x-auto mt-2">${table}</div>
                 ${noteList(sizing.notes, 'text-sm mt-3 space-y-1')}
                 <p class="text-xs mt-2">${T('Guidance only; final sizing is confirmed by our engineers.')}</p></details></div>`;
@@ -1010,6 +1018,7 @@
             return;
         }
         $('#product-dialog').close();
+        showTool('select');
         $('#s-variable').value = variable;
         updateConductivity();
         updateSizingForm();
@@ -1018,60 +1027,449 @@
     }
 
     // ---------- Industries, brands, FAQ, ICSS, menus ----------
-    /** Shows the panel of one industry tab with its recommended products. */
-    function renderIndustry(id) {
-        const industry = catalog.industries.find((ind) => ind.id === id);
-        $$('.industry-tab').forEach((tab) => {
-            const on = tab.dataset.industry === id;
-            tab.setAttribute('aria-selected', String(on));
-            tab.tabIndex = on ? 0 : -1;
-        });
-        const panel = $('#industry-panel');
-        panel.setAttribute('aria-labelledby', `ind-${id}`);
+    /** Line icons of the industries (24 × 24, stroke), by the "icon" key of industries.json. */
+    const INDUSTRY_ICONS = {
+        rig: '<path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.6 10h4.8M4 22h16M12 2v3"/>',
+        column: '<rect x="8" y="2" width="8" height="20" rx="4"/><path d="M8 8h8M8 13h8M8 18h8M16 6h4M4 18h4"/>',
+        flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-4-2 2-2 5-2 8 0 4 3 7 7 7z"/>',
+        flask: '<path d="M9 2h6M10 2v7L4 20a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 20L14 9V2M7 15h10"/>',
+        bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+        leaf: '<path d="M5 21c0-9 5-15 15-17-1 10-6 16-15 17zM5 21l8-8"/>',
+        drop: '<path d="M12 2s7 7.5 7 13a7 7 0 0 1-14 0c0-5.5 7-13 7-13z"/><path d="M9 15a3 3 0 0 0 3 3"/>',
+        cup: '<path d="M5 8h12v6a6 6 0 0 1-12 0zM17 9h1.5a2.5 2.5 0 0 1 0 5H17M8 2v3M11 2v3M14 2v3"/>',
+        capsule: '<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m8.5 8.5 7 7"/>',
+        pick: '<path d="M14 6 3 21M8 4c4-1 9 0 13 4M14 6l4 4"/>',
+        roll: '<ellipse cx="7" cy="9" rx="4" ry="6"/><path d="M7 3h11a4 6 0 0 1 0 12H7M7 15v6h14M7 9h.01"/>',
+        ship: '<path d="M3 15h18l-3 6H6zM6 15V9h12v6M9 9V5h6v4M2 21c2 0 2 1 4 1"/>',
+        gauge: '<path d="M4 18a9 9 0 1 1 16 0M12 13l4-5M12 13h.01M7 18h10"/>',
+    };
+    const industryIcon = (industry, cls = 'w-6 h-6') => `<svg class="${cls}" fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${INDUSTRY_ICONS[industry.icon] || INDUSTRY_ICONS.gauge}</svg>`;
+    const industryById = (id) => catalog.industries.find((industry) => industry.id === id);
+
+    // Photos of industries, measurement types and applications (frontend/images/industries|guide|applications/<id>.jpg,
+    // .png or .webp; prompts in IMAGE-PROMPTS.md). Only photos listed by /api/photos are shown; without a photo the
+    // fallback (icon / drawing) shows instead, and a frame without fallback (banner) is left out.
+    let photos = new Map(); // "images/industries/oil-gas" → actual file path
+    const photoOf = (base) => photos.get(base);
+    const industryPhoto = (industry) => `images/industries/${industry.id}`;
+    const applicationPhoto = (application) => `images/applications/${application.id}`;
+    /** A photo frame: the photo covers the fallback; if the photo is missing or fails to load, the fallback shows. */
+    const photoBox = (base, fallback, cls = '') => {
+        const src = photoOf(base);
+        if (!src && !fallback) return '';
+        return `<span class="photo-box ${cls}${src ? '' : ' no-photo'}">${fallback}`
+            + `${src ? `<img src="${esc(src)}" alt="" loading="lazy" data-photo>` : ''}</span>`;
+    };
+    const iconFallback = (industry) => `<span class="photo-fallback">${industryIcon(industry, 'w-10 h-10')}</span>`;
+
+    /** Home page: one card per industry, opening its page. */
+    function renderIndustryCards() {
+        $('#industry-grid').innerHTML = catalog.industries.map((industry) => `
+            <a href="/industries?id=${esc(industry.id)}" class="ind-card ind-card-photo">
+                ${photoBox(industryPhoto(industry), iconFallback(industry), 'h-36')}
+                <span class="ind-card-body"><strong>${esc(industry.name)}</strong><small>${esc(industry.text)}</small>
+                <em>${T('{n} applications →', { n: industry.applications.length })}</em></span></a>`).join('')
+            + `<a href="#contact" class="ind-card ind-card-alt"><span class="ind-card-body"><strong>${T('Your industry is not listed?')}</strong>`
+            + `<small>${T('We supply instruments for any process. Tell us about your application.')}</small>`
+            + `<em>${T('Contact an engineer')} →</em></span></a>`;
+    }
+
+    /** Tiles of recommended technology families (open the details window). */
+    const familyTiles = (ids) => ids.filter((pid) => byId.has(pid)).map((pid) => {
+        const product = byId.get(pid);
+        return `<button type="button" class="family-tile" data-details="${esc(pid)}">
+            <img src="${esc(imageOf(product))}" alt="" loading="lazy">`
+            + `<span><small>${esc(category(product.category).name)}</small><strong>${esc(product.name)}</strong></span></button>`;
+    }).join('');
+
+    /** Applicator link that preselects an application of an industry, or '' when it has no preset. */
+    const applicationLink = (industry, application) => (application.variable
+        ? `<a href="/applicator?tool=industry&industry=${esc(industry.id)}&app=${esc(application.id)}" class="btn-small">${T('Select & size in the Applicator')}</a>`
+        : '');
+
+    /** Industries page: the list on the left and the chosen industry. */
+    function renderIndustryPage(id) {
+        const industry = industryById(id) || catalog.industries[0];
+        $('#ind-nav').innerHTML = catalog.industries.map((ind) => `<button type="button" class="ind-nav-btn" data-industry="${esc(ind.id)}"
+            aria-current="${ind.id === industry.id}">${industryIcon(ind, 'w-5 h-5')}<span>${esc(ind.name)}</span></button>`).join('');
+
+        const chips = (list, cls) => (list || []).map((text) => `<span class="${cls}">${esc(text)}</span>`).join('');
+        const applications = industry.applications.map((application) => {
+            const techs = application.technologies.filter((tid) => byId.has(tid)).map((tid) => `<button type="button"
+                class="tag hover:border-brand-orange" data-details="${esc(tid)}">${esc(byId.get(tid).name)}</button>`).join(' ');
+            return `<article class="app-card app-card-photo" id="app-${esc(application.id)}">
+                ${photoBox(applicationPhoto(application), iconFallback(industry), 'h-40')}
+                <h4>${esc(application.name)}</h4>
+                <p class="text-sm mb-3">${esc(application.text)}</p>
+                <p class="filter-label !mb-1.5">${T('Recommended technologies')}</p>
+                <div class="flex flex-wrap gap-1 mb-4">${techs}</div>
+                <div class="mt-auto flex flex-wrap gap-2">${applicationLink(industry, application)}
+                    <a href="/#q-${esc(application.questionnaire)}" class="btn-small">${T('Questionnaire')}</a></div>
+            </article>`;
+        }).join('');
+        const challenges = industry.challenges.map((text) => `<li>${esc(text)}</li>`).join('');
+
+        const detail = $('#ind-detail');
+        replay(detail, 'anim-fade');
+        detail.innerHTML = `
+            ${photoBox(industryPhoto(industry), '', 'ind-banner h-56 md:h-72 mb-6')}
+            <header class="ind-head">
+                <span class="ind-icon ind-icon-lg">${industryIcon(industry, 'w-8 h-8')}</span>
+                <div><p class="eyebrow !mb-1">${T('Industry')}</p>
+                    <h2 class="section-title mb-3">${esc(industry.name)}</h2>
+                    <p class="max-w-3xl mb-4">${esc(industry.intro)}</p>
+                    <p class="filter-label !mb-1.5">${T('Segments')}</p>
+                    <div class="flex flex-wrap gap-2 mb-3">${chips(industry.segments, 'seg-chip')}</div>
+                    <div class="flex flex-wrap gap-1">${chips(industry.requirements, 'tag tag-orange')}</div></div>
+            </header>
+            <section class="mt-10"><h3 class="ind-sub">${T('Key challenges')}</h3><ul class="ind-challenges">${challenges}</ul></section>
+            <section class="mt-10"><h3 class="ind-sub">${T('Typical applications')}</h3>
+                <div class="grid md:grid-cols-2 gap-4">${applications}</div></section>
+            <section class="mt-10"><h3 class="ind-sub">${T('Recommended product families')}</h3>
+                <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${familyTiles(industry.products)}</div></section>
+            <div class="q-cta mt-10">
+                <div><h3 class="text-xl font-bold text-brand-ink mb-1">${T('Planning a project in {industry}?', { industry: esc(industry.name) })}</h3>
+                    <p>${T('Send us your tag list or fill in a questionnaire per measuring point; our engineers select the instruments and quote within one working day.')}</p></div>
+                <div class="flex flex-wrap gap-2"><a href="#contact" class="btn-primary">${T('Contact an engineer')}</a>
+                    <a href="/#questionnaires" class="btn-secondary">${T('All questionnaires')}</a></div>
+            </div>`;
+        // Phones: the industry list scrolls sideways; bring the chosen one into view.
+        const nav = $('#ind-nav');
+        nav.scrollLeft = $('[aria-current="true"]', nav).offsetLeft - nav.offsetLeft;
+        const lang = new URLSearchParams(location.search).get('lang');
+        history.replaceState(null, '', `/industries?id=${industry.id}${lang ? `&lang=${lang}` : ''}`);
+        document.title = `${industry.name} – VIS`;
+    }
+
+    // ---------- Guided choice for non-experts (industries page, #guide) ----------
+    // Step 1 industry → step 2 what to measure (plain words, grouped by measured variable) → step 3 application
+    // (skipped when only one fits) → step 4 result: matching products in the finder, or the Applicator with the preset.
+    const guide = { industry: null, kind: null, application: null };
+    /** What to measure, in plain words: one group per measured variable ("other" = applications without one). */
+    const GUIDE_KINDS = () => [
+        { id: 'flow', image: 'images/flow-measurement.svg', name: T('How much flows through a pipe'), text: T('Flow of a liquid, gas or steam: for control, billing or leak detection.') },
+        { id: 'level', image: 'images/level-measurement.svg', name: T('How full a tank or silo is'), text: T('Level in tanks, silos, vessels and wells; alarms when full or empty.') },
+        { id: 'pressure', image: 'images/pressure-measurement.svg', name: T('Pressure'), text: T('Pressure in pipes, vessels, pumps and compressors.') },
+        { id: 'temperature', image: 'images/temperature-measurement.svg', name: T('How hot or cold it is'), text: T('Temperature of liquids, gases, steam and equipment.') },
+        { id: 'analysis', image: 'images/analysis.svg', name: T('Quality or composition'), text: T('Water quality, pH, oxygen, gas content, leaks and emissions.') },
+        { id: 'other', image: 'images/automation.svg', name: T('Recording and reporting'), text: T('Collect, record and report measured values.') },
+    ];
+    const kindOf = (application) => application.variable || 'other';
+    const guideApplications = () => guide.industry.applications.filter((app) => kindOf(app) === guide.kind);
+
+    /** The step bar: done steps can be clicked to go back. */
+    function renderGuideSteps(step) {
+        const kind = guide.kind && GUIDE_KINDS().find((k) => k.id === guide.kind);
+        const steps = [
+            [T('Your industry'), guide.industry?.name],
+            [T('What to measure'), kind?.name],
+            [T('Your task'), guide.application?.name],
+            [T('Your solution'), ''],
+        ];
+        $('#guide-steps').innerHTML = steps.map(([label, value], i) => {
+            const state = i + 1 < step ? 'done' : (i + 1 === step ? 'current' : 'todo');
+            const inner = `<span class="guide-num">${i + 1 < step ? '✓' : i + 1}</span><span class="guide-label"><small>${esc(label)}</small>`
+                + `${value ? `<strong>${esc(value)}</strong>` : ''}</span>`;
+            return `<li class="guide-step is-${state}"${state === 'current' ? ' aria-current="step"' : ''}>`
+                + (state === 'done' ? `<button type="button" data-guide-step="${i + 1}">${inner}</button>` : `<span class="guide-box">${inner}</span>`) + '</li>';
+        }).join('');
+    }
+
+    const guideNav = (back) => `<div class="guide-nav">
+        ${back ? `<button type="button" class="q-back" data-guide-step="${back}">${T('← Back')}</button>` : '<span></span>'}
+        <button type="button" class="q-back" data-guide-help>${T('Not sure? Ask an engineer')}</button></div>`;
+
+    /** Shows one step of the guide (1–4). */
+    function renderGuide(step) {
+        renderGuideSteps(step);
+        const panel = $('#guide-panel');
+        let html;
+        if (step === 1) {
+            html = `<h3 class="guide-q">${T('What kind of plant or business are you in?')}</h3>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${catalog.industries.map((ind) => `
+                    <button type="button" class="guide-card guide-card-photo" data-guide-industry="${esc(ind.id)}">
+                        ${photoBox(industryPhoto(ind), iconFallback(ind), 'h-32')}
+                        <span class="guide-card-body"><strong>${esc(ind.name)}</strong><small>${esc(ind.text)}</small></span></button>`).join('')}</div>
+                ${guideNav(0)}`;
+        } else if (step === 2) {
+            const kinds = GUIDE_KINDS().map((kind) => ({ kind, apps: guide.industry.applications.filter((app) => kindOf(app) === kind.id) }))
+                .filter(({ apps }) => apps.length);
+            html = `<h3 class="guide-q">${T('What do you need to measure or check?')}</h3>
+                <div class="grid sm:grid-cols-2 gap-3">${kinds.map(({ kind, apps }) => `
+                    <button type="button" class="guide-card guide-card-photo" data-guide-kind="${kind.id}">
+                        ${photoBox(`images/guide/${kind.id}`, `<img src="${esc(kind.image)}" alt="" class="photo-fallback-img">`, 'h-36')}
+                        <span class="guide-card-body"><strong>${esc(kind.name)}</strong><small>${esc(kind.text)}</small>
+                        <em>${T('For example: {examples}', { examples: esc(apps.slice(0, 2).map((app) => app.name).join(' · ')) })}</em></span></button>`).join('')}</div>
+                ${guideNav(1)}`;
+        } else if (step === 3) {
+            html = `<h3 class="guide-q">${T('Which of these is closest to your task?')}</h3>
+                <div class="grid sm:grid-cols-2 gap-3">${guideApplications().map((app) => `
+                    <button type="button" class="guide-card guide-card-photo" data-guide-app="${esc(app.id)}">
+                        ${photoBox(applicationPhoto(app), iconFallback(guide.industry), 'h-36')}
+                        <span class="guide-card-body"><strong>${esc(app.name)}</strong><small>${esc(app.text)}</small></span></button>`).join('')}</div>
+                ${guideNav(2)}`;
+        } else {
+            html = guideResult();
+        }
+        panel.innerHTML = html;
         replay(panel, 'anim-fade');
-
-        const tiles = industry.products.filter((pid) => byId.has(pid)).map((pid) => {
-            const product = byId.get(pid);
-            return `<button type="button" class="text-left border border-brand-line hover:border-brand-orange transition-colors"
-                data-details="${esc(pid)}">
-                <img src="${esc(imageOf(product))}" alt="" loading="lazy" class="w-full h-24 object-cover border-b border-brand-line">`
-                + `<span class="block p-4">
-                    <span class="block text-xs font-semibold uppercase tracking-wider text-brand-orange-dark">${esc(category(product.category).name)}</span>
-                    <span class="block font-semibold text-brand-ink text-sm mt-1">${esc(product.name)}</span></span></button>`;
-        }).join('');
-        panel.innerHTML = `
-            <h3 class="text-2xl font-bold text-brand-ink mb-3">${esc(industry.name)}</h3>
-            <p class="mb-6 max-w-3xl">${esc(industry.text)}</p>
-            <p class="filter-label mb-3">${T('Recommended products')}</p>
-            <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${tiles}</div>`;
     }
 
-    /** Mega menu: one entry per category with the product count per brand (e.g. "120 Emerson · 85 E+H"). */
+    /** Step 4: the recommended equipment in plain words and where to go next. */
+    function guideResult() {
+        const { industry, application } = guide;
+        const techs = application.technologies.filter((id) => byId.has(id));
+        // The first recommended technology that has products in the finder decides the catalogue link.
+        const finderTech = techs.find((id) => catalog.eh.some((product) => product.tech === id));
+        const lang = new URLSearchParams(location.search).get('lang');
+        const langParam = lang ? `&lang=${lang}` : '';
+        const items = techs.map((id, i) => {
+            const tech = byId.get(id);
+            const count = catalog.eh.filter((product) => product.tech === id).length;
+            const link = count
+                ? `<a href="/products?tech=${esc(id)}${langParam}" class="text-sm font-semibold text-brand-orange-dark hover:underline">${T('{n} products →', { n: count })}</a>`
+                : '';
+            return `<li class="guide-tech">
+                <img src="${esc(imageOf(tech))}" alt="">
+                <div class="min-w-0"><p class="font-semibold text-brand-ink">${i === 0 ? `<span class="tag tag-orange mr-1">${T('Main choice')}</span>` : ''}${esc(tech.name)}</p>
+                    <p class="text-sm">${esc(tech.principle || '')}</p>
+                    <div class="flex flex-wrap gap-3 mt-1"><button type="button" class="text-sm font-semibold text-brand-ink hover:underline" data-details="${esc(id)}">${T('What is this?')}</button>${link}</div></div></li>`;
+        }).join('');
+        const applicator = application.variable
+            ? `<a href="/applicator?tool=industry&industry=${esc(industry.id)}&app=${esc(application.id)}${langParam}" class="guide-go">
+                <strong>${T('Size it for my process')}</strong><small>${T('Opens the Applicator with typical conditions for this task already filled in. Change any value, it ranks and sizes the instruments.')}</small></a>`
+            : '';
+        const products = finderTech
+            ? `<a href="/products?tech=${esc(finderTech)}${langParam}" class="guide-go">
+                <strong>${T('Show me the products')}</strong><small>${T('Opens the product catalogue already filtered to the main recommended equipment.')}</small></a>`
+            : '';
+        return `${photoBox(applicationPhoto(application), '', 'ind-banner h-48 md:h-64 mb-5')}
+            <h3 class="guide-q">${T('Your solution: {application}', { application: esc(application.name) })}</h3>
+            <p class="mb-5">${esc(application.text)}</p>
+            <p class="filter-label">${T('What we recommend for it')}</p>
+            <ul class="space-y-3 mb-6">${items}</ul>
+            <p class="filter-label">${T('What would you like to do next?')}</p>
+            <div class="grid md:grid-cols-3 gap-3">${products}${applicator}
+                <a href="/#q-${esc(application.questionnaire)}" class="guide-go">
+                    <strong>${T('Let an engineer choose')}</strong><small>${T('Fill in a short questionnaire about your process; we select the instrument and send a quotation.')}</small></a></div>
+            <div class="guide-nav">
+                <button type="button" class="q-back" data-guide-step="${guideApplications().length > 1 ? 3 : 2}">${T('← Back')}</button>
+                <button type="button" class="q-back" data-guide-step="1">${T('Start over')}</button></div>`;
+    }
+
+    /** "Not sure? Ask an engineer": the contact form below, with the choices so far written into the message. */
+    function guideHelp() {
+        const message = $('#f-message');
+        if (message && !message.value.trim()) {
+            const kind = guide.kind && GUIDE_KINDS().find((k) => k.id === guide.kind);
+            message.value = [
+                T('I need help choosing the right instrument.'),
+                guide.industry ? T('Industry: {name}', { name: guide.industry.name }) : '',
+                kind ? T('What to measure: {name}', { name: kind.name }) : '',
+                guide.application ? T('Task: {name}', { name: guide.application.name }) : '',
+                T('About my process:'),
+            ].filter(Boolean).join('\n');
+        }
+        $('#contact').scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => message?.focus({ preventScroll: true }), 400);
+    }
+
+    /** id: industry chosen before (?id= from a home page card): the guide starts at step 2. */
+    function startGuide(id) {
+        guide.industry = id ? industryById(id) || null : null;
+        renderGuide(guide.industry ? 2 : 1);
+        const top = () => $('#guide').scrollIntoView({ behavior: 'smooth' });
+        $('#guide').addEventListener('click', (e) => {
+            const el = (sel) => e.target.closest(sel);
+            if (el('[data-guide-industry]')) {
+                guide.industry = industryById(el('[data-guide-industry]').dataset.guideIndustry);
+                guide.kind = null;
+                guide.application = null;
+                renderIndustryPage(guide.industry.id); // the detailed view below follows the choice
+                renderGuide(2);
+            } else if (el('[data-guide-kind]')) {
+                guide.kind = el('[data-guide-kind]').dataset.guideKind;
+                const apps = guideApplications();
+                guide.application = apps.length === 1 ? apps[0] : null;
+                renderGuide(apps.length === 1 ? 4 : 3);
+            } else if (el('[data-guide-app]')) {
+                guide.application = guideApplications().find((app) => app.id === el('[data-guide-app]').dataset.guideApp);
+                renderGuide(4);
+            } else if (el('[data-guide-step]')) {
+                const step = Number(el('[data-guide-step]').dataset.guideStep);
+                if (step <= 1) Object.assign(guide, { industry: null, kind: null, application: null });
+                if (step <= 2) Object.assign(guide, { kind: step === 2 ? null : guide.kind, application: null });
+                if (step === 3) guide.application = null;
+                renderGuide(step);
+            } else if (el('[data-guide-help]')) {
+                guideHelp();
+                return;
+            } else {
+                return;
+            }
+            top();
+        });
+    }
+
+    // ---------- Applicator tools (selection by industry, sizing modules) ----------
+    const TOOLS = ['select', 'industry', 'size-flow', 'size-dpflow', 'size-level', 'size-pressure', 'size-temperature', 'size-analysis'];
+    /** Sizing tool → measured variable of /api/applicator/sizing and the technology family of the result. */
+    const SIZING_TOOLS = {
+        'size-flow': { variable: 'flow' },
+        'size-dpflow': { variable: 'dpflow', tech: 'dp-flow' },
+        'size-level': { variable: 'level' },
+        'size-pressure': { variable: 'pressure' },
+        'size-temperature': { variable: 'temperature', tech: 'temp-assembly' },
+        'size-analysis': { variable: 'analysis', tech: 'ph-conductivity' },
+    };
+    /** Questionnaire that goes with a sizing tool. */
+    const TOOL_QUESTIONNAIRE = {
+        'size-flow': 'flow', 'size-dpflow': 'flow', 'size-level': 'level', 'size-pressure': 'pressure',
+        'size-temperature': 'temperature', 'size-analysis': 'analysis',
+    };
+
+    /** Shows one Applicator tool (tab) and keeps ?tool= in the URL. */
+    function showTool(id) {
+        const tool = TOOLS.includes(id) ? id : 'select';
+        $$('.tool-tab').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.tool === tool)));
+        $$('.tool-panel').forEach((panel) => panel.classList.toggle('hidden', panel.id !== `tool-${tool}`));
+        const url = new URL(location.href);
+        if (tool === 'select') url.searchParams.delete('tool'); else url.searchParams.set('tool', tool);
+        if (tool !== 'industry') ['industry', 'app'].forEach((param) => url.searchParams.delete(param));
+        history.replaceState(null, '', url);
+    }
+
+    /** "By industry & application": industry list and the applications of the chosen industry. */
+    function renderAppIndustry(id) {
+        const industry = industryById(id) || catalog.industries[0];
+        $('#app-industries').innerHTML = catalog.industries.map((ind) => `<button type="button" class="ind-nav-btn"
+            data-app-industry="${esc(ind.id)}" aria-current="${ind.id === industry.id}">${industryIcon(ind, 'w-5 h-5')}<span>${esc(ind.name)}</span></button>`).join('');
+        const variableName = { flow: T('Flow'), level: T('Level'), pressure: T('Pressure'), temperature: T('Temperature'), analysis: T('Analysis') };
+        $('#app-applications').innerHTML = industry.applications.map((application) => {
+            const conditions = application.variable ? [
+                variableName[application.variable],
+                mediumLabel(application.medium),
+                `${application.temperature} °C`,
+                `${application.pressure} bar`,
+                application.ex ? 'Ex' : '',
+                application.hygienic ? T('Hygienic') : '',
+            ].filter(Boolean).map((text) => `<span class="tag">${esc(text)}</span>`).join(' ') : '';
+            const action = application.variable
+                ? `<button type="button" class="btn-small" data-preset="${esc(industry.id)}:${esc(application.id)}">${T('Select instrument')}</button>`
+                : '';
+            return `<article class="app-card app-card-photo">
+                ${photoBox(applicationPhoto(application), iconFallback(industry), 'h-32')}
+                <h4>${esc(application.name)}</h4><p class="text-sm mb-3">${esc(application.text)}</p>
+                <div class="flex flex-wrap gap-1 mb-4">${conditions}</div>
+                <div class="mt-auto flex flex-wrap gap-2">${action}
+                    <a href="/#q-${esc(application.questionnaire)}" class="btn-small">${T('Questionnaire')}</a></div></article>`;
+        }).join('');
+    }
+
+    /** Fills the selection form with the preset conditions of an application and runs it. */
+    function applyPreset(industryId, applicationId) {
+        const industry = industryById(industryId);
+        const application = industry?.applications.find((app) => app.id === applicationId);
+        if (!application?.variable) return;
+        const form = $('#select-form');
+        const set = (name, value) => { const el = form.elements[name]; if (el && !el.length) el.value = value ?? ''; };
+        $('#s-variable').value = application.variable;
+        $('#s-medium').value = application.medium;
+        set('temperature', application.temperature);
+        set('pressure', application.pressure);
+        form.elements.ex.checked = Boolean(application.ex);
+        form.elements.hygienic.checked = Boolean(application.hygienic);
+        updateConductivity();
+        updateSizingForm();
+        if (application.conductivity) $('#s-conductivity').value = application.conductivity;
+        // Sizing values of the preset (only in the group of the chosen variable).
+        const group = $(`[data-for-var="${application.variable}"]`);
+        ['flow', 'pipeDn', 'height', 'nozzle', 'density', 'dp', 'velocity'].forEach((name) => {
+            const el = $(`[name="${name}"]`, group);
+            if (el && application[name] !== undefined) el.value = String(application[name]);
+        });
+        showTool('select');
+        const note = $('#preset-note');
+        note.innerHTML = T('Preset: <strong>{industry} – {application}</strong>. Typical conditions are filled in; change them to match your plant.',
+            { industry: esc(industry.name), application: esc(application.name) });
+        note.classList.remove('hidden');
+        form.requestSubmit();
+        $('#applicator').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    /** A sizing tool form → POST /api/applicator/sizing → result with the technology and its next steps. */
+    async function submitSizing(form) {
+        const tool = form.dataset.sizing;
+        const { variable, tech } = SIZING_TOOLS[tool];
+        const data = Object.fromEntries(new FormData(form).entries());
+        $$('input[type="checkbox"]', form).forEach((box) => { data[box.name] = box.checked; });
+        Object.keys(data).forEach((key) => { if (data[key] === '') delete data[key]; });
+        Object.assign(data, { variable, lang: LANG });
+        const target = $('.sizing-result', form.parentElement);
+        const button = $('button', form);
+        button.disabled = true;
+        try {
+            const sizing = await postJson('/api/applicator/sizing', data);
+            const techId = tech || sizing.technology || data.technology;
+            const product = byId.get(techId);
+            const productBlock = product ? `<div class="result mt-3">
+                <div class="flex gap-4 items-start mb-2"><img src="${esc(imageOf(product))}" alt="" class="hidden sm:block w-28 h-16 object-cover border border-brand-line shrink-0">
+                    <div><h3 class="font-bold text-brand-ink">${esc(product.name)}</h3><p class="text-sm">${esc(product.principle || '')}</p></div></div>
+                <div class="mb-3">${portfolioLinks(techId, 4)}</div>
+                <div class="flex flex-wrap gap-2">${addButton(techId)}
+                    <button type="button" class="btn-small" data-details="${esc(techId)}">${T('Details')}</button>
+                    <a href="/#q-${TOOL_QUESTIONNAIRE[tool]}" class="btn-small">${T('Questionnaire')}</a></div></div>` : '';
+            target.innerHTML = sizingBlock(sizing, true) + productBlock;
+            replay(target, 'anim-fade');
+        } catch (err) {
+            const message = err.message === 'Failed to fetch' ? T('Could not reach the server.') : err.message;
+            target.innerHTML = `<div class="result border-l-4 border-red-500 text-sm">${esc(message)}</div>`;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    /** Applicator page: tool tabs, industry tool, sizing forms; the start tool comes from the URL. */
+    function startTools() {
+        const params = new URLSearchParams(location.search);
+        renderAppIndustry(params.get('industry'));
+        $('.tool-nav').addEventListener('click', (e) => {
+            const tab = e.target.closest('[data-tool]');
+            if (tab) showTool(tab.dataset.tool);
+        });
+        $('#tool-industry').addEventListener('click', (e) => {
+            const ind = e.target.closest('[data-app-industry]');
+            if (ind) renderAppIndustry(ind.dataset.appIndustry);
+            const preset = e.target.closest('[data-preset]');
+            if (preset) applyPreset(...preset.dataset.preset.split(':'));
+        });
+        $$('.sizing-form').forEach((form) => form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitSizing(form);
+        }));
+        if (params.get('app') && params.get('industry')) applyPreset(params.get('industry'), params.get('app'));
+        else showTool(params.get('variable') ? 'select' : params.get('tool'));
+    }
+
+    /** Mega menu: one entry per category with its product count. */
     function renderMegaMenu() {
-        const count = (catId, brand) => catalog.eh.filter((product) => product.category === catId && product.brand === brand).length;
-        const shortBrand = (brand) => (brand === 'Endress+Hauser' ? 'E+H' : brand);
-        $('#mega-menu').innerHTML = catalog.ehCategories.map((cat) => {
-            const counts = PORTFOLIO_BRANDS.filter((brand) => count(cat.id, brand))
-                .map((brand) => `${count(cat.id, brand)} ${shortBrand(brand)}`).join(' · ');
-            return `
+        const count = (catId) => catalog.eh.filter((product) => product.category === catId).length;
+        $('#mega-menu').innerHTML = catalog.ehCategories.map((cat) => `
             <a href="/products?category=${esc(cat.id)}" class="mega-item" data-category="${esc(cat.id)}"><img src="${esc(cat.image)}" alt="">
-                <span><strong>${esc(cat.name)}</strong><small>${counts}</small></span></a>`;
-        }).join('');
+                <span><strong>${esc(cat.name)}</strong><small>${T('{n} products', { n: fmt(count(cat.id)) })}</small></span></a>`).join('');
     }
 
-    /** Brand buttons: portfolio brands open the finder, the others a brand window. */
+    /** Products and product families of one brand (portfolio items in the finder, technology families we supply). */
+    const brandPortfolio = (brand) => catalog.eh.filter((product) => product.brand === brand);
+    const brandFamilies = (brand) => catalog.products.filter((product) => product.brands.includes(brand));
+
+    /** Brand buttons: all brands look and work the same (a click opens the brand window). */
     function renderBrands() {
         $('#brand-list').innerHTML = catalog.brands.map((brand) => {
-            const isFull = PORTFOLIO_BRANDS.includes(brand);
-            let label;
-            if (isFull) {
-                label = T('{n} products', { n: fmt(catalog.eh.filter((product) => product.brand === brand).length) });
-            } else {
-                const n = catalog.products.filter((product) => product.brands.includes(brand)).length;
-                label = n === 1 ? T('1 product family') : T('{n} product families', { n });
-            }
-            return `<button type="button" class="brand-btn ${isFull ? '!border-brand-orange' : ''}" data-brand="${esc(brand)}">`
-                + `${esc(brand)}<small>${label}</small></button>`;
+            const n = brandFamilies(brand).length;
+            const label = n === 1 ? T('1 product family') : T('{n} product families', { n });
+            return `<button type="button" class="brand-btn" data-brand="${esc(brand)}">${esc(brand)}<small>${label}</small></button>`;
         }).join('');
     }
 
@@ -1092,14 +1490,17 @@
             `<li><a href="/products?category=${esc(cat.id)}" class="hover:text-white" data-category="${esc(cat.id)}">`
             + `${esc(cat.name)}</a></li>`).join('');
         if (onPage('products')) renderFilterOptions();
+        if (onPage('industries')) {
+            const id = new URLSearchParams(location.search).get('id'); // read before the detail view rewrites the URL
+            renderIndustryPage(id);
+            startGuide(id);
+        }
         if (!onPage('home')) return;
 
         renderCategoryTiles();
         renderBrands();
 
-        $('#industry-list').innerHTML = catalog.industries.map((industry) => `<button type="button" role="tab" id="ind-${esc(industry.id)}"
-            class="industry-tab" data-industry="${esc(industry.id)}" aria-controls="industry-panel">${esc(industry.name)}</button>`).join('');
-        renderIndustry(catalog.industries[0].id);
+        renderIndustryCards();
 
         $('#faq-list').innerHTML = catalog.faq
             .map((entry) => `<details class="faq"><summary>${esc(entry.q)}</summary><p>${esc(entry.a)}</p></details>`).join('');
@@ -1181,10 +1582,9 @@
         setFilter(patch, !inFinder);
     }
 
-    /** Portfolio brands are searched in the finder; other brands open their brand window. */
+    /** Every brand opens its brand window. */
     function chooseBrand(brand) {
-        if (PORTFOLIO_BRANDS.includes(brand)) setFilter({ ...EMPTY_FILTERS, text: brand }, true);
-        else openBrand(brand);
+        openBrand(brand);
     }
 
     /** Elements handled by the global click listener (by data-* attribute). */
@@ -1229,7 +1629,8 @@
             $('#product-dialog').close();
             setFilter({ ...EMPTY_FILTERS, tech: data.tech }, true);
         } else if (data.industry) {
-            renderIndustry(data.industry);
+            renderIndustryPage(data.industry);
+            $('#ind-detail').scrollIntoView({ behavior: 'smooth' });
         } else if (data.reset !== undefined) {
             resetFilters();
         } else if (data.applicator) {
@@ -1257,18 +1658,6 @@
     }
 
     // ---------- Events: binding ----------
-    /** Industry tabs: arrow keys move to the previous / next tab (wrapping around). */
-    function onIndustryKey(e) {
-        if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
-        e.preventDefault();
-        const tabs = $$('.industry-tab');
-        const current = tabs.indexOf(document.activeElement);
-        const forward = ['ArrowDown', 'ArrowRight'].includes(e.key);
-        const next = tabs[(current + (forward ? 1 : tabs.length - 1)) % tabs.length];
-        next.focus();
-        renderIndustry(next.dataset.industry);
-    }
-
     /** Dialogs: close on backdrop click; lock page scrolling while one is open; start at the top when opened. */
     function setupDialogs() {
         const syncLock = () => document.documentElement.classList.toggle('modal-open', $$('dialog').some((d) => d.open));
@@ -1307,7 +1696,6 @@
     /** Binds all page events except the contact form (bindContact). Called once the catalog is loaded. */
     function bindEvents() {
         document.addEventListener('click', onDocumentClick);
-        if (onPage('home')) $('#industry-list').addEventListener('keydown', onIndustryKey);
 
         // Enter in an "Add" quantity field adds the product.
         document.addEventListener('keydown', (e) => {
@@ -1502,6 +1890,7 @@
     function startApplicator() {
         updateConductivity();
         updateSizingForm();
+        startTools();
         const variable = new URLSearchParams(location.search).get('variable');
         if (variable && $(`#s-variable option[value="${CSS.escape(variable)}"]`)) {
             $('#s-variable').value = variable;
@@ -1511,6 +1900,15 @@
         }
     }
 
+    /** A photo that does not exist (yet) leaves its frame showing the fallback; a frame without fallback is hidden. */
+    function setupPhotos() {
+        document.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-photo')) return;
+            img.closest('.photo-box')?.classList.add('no-photo');
+        }, true);
+    }
+
     /** Marks the header link of the current page. */
     function markCurrentNav() {
         $$(`[data-nav="${PAGE}"]`).forEach((link) => link.setAttribute('aria-current', 'page'));
@@ -1518,12 +1916,17 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
         markCurrentNav();
+        setupPhotos();
         if ($('#contact-form')) bindContact();
         try {
             // Catalog and translations load in parallel; both are needed before rendering.
-            const [res] = await Promise.all([fetch(`/api/catalog?lang=${LANG}`), window.I18N.ready]);
+            const [res, photoRes] = await Promise.all([
+                fetch(`/api/catalog?lang=${LANG}`), fetch('/api/photos').catch(() => null), window.I18N.ready,
+            ]);
             if (!res.ok) throw new Error();
             catalog = await res.json();
+            const photoList = photoRes?.ok ? await photoRes.json() : [];
+            photos = new Map(photoList.map((file) => [file.replace(/\.\w+$/, ''), file]));
         } catch {
             $('#catalog-error')?.classList.remove('hidden');
             return;

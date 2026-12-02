@@ -4,7 +4,7 @@
  * Start: `node backend/server.js` (env: PORT, default 3000 · HOST, default 127.0.0.1 · ADMIN_TOKEN for /api/inquiries).
  *
  * What it does:
- *  - serves the static site from ../frontend: three pages (/ = index.html, /products, /applicator), js/, css/,
+ *  - serves the static site from ../frontend: four pages (/ = index.html, /products, /applicator, /industries), js/, css/,
  *    images/, i18n/. HTML pages may contain <!-- @include partials/<name>.html --> lines (shared header, footer and
  *    dialogs); they are replaced with the partial file before the page is sent;
  *  - GET  /api/catalog?lang=xx         the product catalog, translated (lib/i18n.js) and gzip-compressed;
@@ -16,6 +16,8 @@
  *  - every stored inquiry / questionnaire is also emailed to MAIL_TO (default creislerrrr@gmail.com) when SMTP_*
  *    is configured, see lib/mailer.js;
  *  - GET  /api/inquiries               all stored inquiries (needs "Authorization: Bearer <ADMIN_TOKEN>");
+ *  - GET  /api/photos                  the photo files that exist in images/industries, images/guide, images/applications
+ *                                      (read on every request, so new photos show without a restart);
  *  - GET  /api/health                  { ok: true }.
  *
  * Start-up flow: read the JSON files in data/ → merge them into one catalog → mark the products that need a valve
@@ -57,6 +59,10 @@ const readPortfolio = (file, brand) => readData(file).map((product) => ({ ...pro
 const CATALOG = readData('catalog.json');
 // Texts for the product details window (product lines, product types, categories).
 CATALOG.info = readData('product-info.json');
+
+// Industries (home page, /industries, Applicator "by industry & application"): segments, challenges and typical
+// applications with preset process conditions. Replaces the short industry list of catalog.json.
+CATALOG.industries = readData('industries.json').industries;
 
 // Online questionnaires (selection, datasheets, calibration). Options are written as plain English strings in the
 // file; here they become [value, label] pairs, so the label can be translated while the stored value stays English.
@@ -487,9 +493,28 @@ function handleCatalog(req, res, searchParams) {
     res.end(acceptsGzip ? local.gz : local.json);
 }
 
+// ---------- Photos ----------
+/** Folders (below frontend/images) with optional photos; the browser only shows photos listed by /api/photos. */
+const PHOTO_DIRS = ['industries', 'guide', 'applications'];
+const PHOTO_RE = /\.(jpe?g|png|webp)$/i;
+
+/** GET /api/photos → ["images/industries/oil-gas.jpg", …]. */
+async function handlePhotos(res) {
+    const lists = await Promise.all(PHOTO_DIRS.map(async (dir) => {
+        try {
+            const files = await fsp.readdir(path.resolve(FRONTEND, 'images', dir));
+            return files.filter((file) => PHOTO_RE.test(file)).map((file) => `images/${dir}/${file}`);
+        } catch {
+            return []; // folder not created yet
+        }
+    }));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify(lists.flat()));
+}
+
 // ---------- Static files ----------
 /** Clean page URLs → their HTML file (/products.html works as well). */
-const PAGES = { '/products': '/products.html', '/applicator': '/applicator.html' };
+const PAGES = { '/products': '/products.html', '/applicator': '/applicator.html', '/industries': '/industries.html', '/photo-credits': '/photo-credits.html' };
 /** <!-- @include partials/header.html --> inside a page: replaced by that file from frontend/partials. */
 const INCLUDE_RE = /^[ \t]*<!--\s*@include\s+(partials\/[\w-]+\.html)\s*-->[ \t]*$/gm;
 
@@ -555,6 +580,7 @@ const server = http.createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost');
     try {
         if (pathname === '/api/health') return sendJson(res, 200, { ok: true });
+        if (pathname === '/api/photos') return await handlePhotos(res);
         if (pathname === '/api/catalog') return handleCatalog(req, res, searchParams);
         if (pathname === '/api/applicator/select') {
             return await handleJsonPost(req, res, (body) => applicate(LOCAL[pickLang(body.lang)].catalog, body));

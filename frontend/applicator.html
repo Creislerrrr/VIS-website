@@ -2,7 +2,8 @@
 <html lang="en" class="scroll-smooth">
 <head>
     <!--
-        applicator.html: the VIS Applicator page (technology selection + sizing). Served at /applicator by
+        applicator.html: the VIS Applicator page: selection tools (by process conditions, by industry & application) and
+        sizing tools (flow, DP flow / orifice, level, pressure, temperature, analysis); ?tool=<id> opens a tool. Served at /applicator by
         backend/server.js with the shared partials. js/main.js sends the form to POST /api/applicator/select and shows
         the result; ?variable=flow|level|pressure|temperature|analysis preselects a variable and runs the check.
     -->
@@ -18,14 +19,31 @@
     <section class="page-band pt-32 pb-10 lg:pt-40 border-b border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Applicator</span></nav>
-            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Select and size your instrument</h1>
-            <p class="max-w-3xl">Enter your process conditions and get the suitable technologies, ranked. Add your sizing values (flow rate, tank height, pipe size …) and every suitable technology is sized right away: pipe size for flowmeters, measuring range and probe length for level, sensor range for pressure, insertion length for temperature and the right assembly for analysis. Add the result to your inquiry list and our engineers confirm the final order code.</p>
+            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">VIS Applicator</h1>
+            <p class="max-w-3xl">Selection and sizing tools for your measuring points. Start from your process conditions or from a typical application of your industry, size the instrument, then add it to your inquiry list. Our engineers confirm the final order code.</p>
         </div>
     </section>
 
     <!-- Applicator -->
     <section id="applicator" class="py-14 bg-brand-surface border-b border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="tool-nav mb-8" role="tablist" aria-label="Applicator tools">
+                <div class="tool-group"><p class="tool-group-title">Selection</p>
+                    <button type="button" role="tab" id="tab-select" class="tool-tab" data-tool="select" aria-controls="tool-select"><strong>By process conditions</strong><small>Rank all technologies for your medium, temperature and pressure</small></button>
+                    <button type="button" role="tab" id="tab-industry" class="tool-tab" data-tool="industry" aria-controls="tool-industry"><strong>By industry &amp; application</strong><small>Start from a typical application of your industry</small></button>
+                </div>
+                <div class="tool-group"><p class="tool-group-title">Sizing</p>
+                    <button type="button" role="tab" id="tab-size-flow" class="tool-tab" data-tool="size-flow" aria-controls="tool-size-flow"><strong>Flowmeter</strong><small>Meter size and velocity</small></button>
+                    <button type="button" role="tab" id="tab-size-dpflow" class="tool-tab" data-tool="size-dpflow" aria-controls="tool-size-dpflow"><strong>DP flow (orifice)</strong><small>β ratio, bore, pressure loss</small></button>
+                    <button type="button" role="tab" id="tab-size-level" class="tool-tab" data-tool="size-level" aria-controls="tool-size-level"><strong>Level</strong><small>Range, antenna, probe</small></button>
+                    <button type="button" role="tab" id="tab-size-pressure" class="tool-tab" data-tool="size-pressure" aria-controls="tool-size-pressure"><strong>Pressure</strong><small>Sensor range and span</small></button>
+                    <button type="button" role="tab" id="tab-size-temperature" class="tool-tab" data-tool="size-temperature" aria-controls="tool-size-temperature"><strong>Temperature</strong><small>Insertion length, thermowell</small></button>
+                    <button type="button" role="tab" id="tab-size-analysis" class="tool-tab" data-tool="size-analysis" aria-controls="tool-size-analysis"><strong>Analysis</strong><small>Sensor assembly</small></button>
+                </div>
+            </div>
+
+            <div id="tool-select" class="tool-panel" role="tabpanel" aria-labelledby="tab-select">
+                <p id="preset-note" class="preset-note hidden" role="status"></p>
             <details class="info-box mb-8">
                 <summary>What do the fields mean? How does the Applicator work?</summary>
                 <div class="info-box-body">
@@ -120,6 +138,112 @@
                 </form>
                 <div id="select-result" aria-live="polite">
                     <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your conditions and press <strong class="text-brand-ink">Find &amp; size</strong>.</div>
+                </div>
+            </div>
+            </div>
+
+            <div id="tool-industry" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-industry">
+                <p class="max-w-3xl mb-6">Choose your industry and a typical application. The Applicator fills in the usual process conditions and ranks the technologies; change any value afterwards to match your plant.</p>
+                <div class="grid lg:grid-cols-[16rem_1fr] gap-8">
+                    <div id="app-industries" class="flex lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0" role="listbox" aria-label="Industries"></div>
+                    <div id="app-applications" class="grid sm:grid-cols-2 gap-4 self-start"></div>
+                </div>
+            </div>
+
+            <div id="tool-size-flow" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-flow">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-flow">
+                        <div><p class="info-title !mb-1">Flowmeter sizing</p><p class="text-sm">Flow velocity for every pipe size and the best meter size for the chosen technology.</p></div>
+                        <div><label class="filter-label">Technology<select name="technology" class="field mt-1.5"><option value="electromagnetic">Electromagnetic flowmeter</option><option value="coriolis">Coriolis flowmeter</option><option value="vortex">Vortex flowmeter</option><option value="ultrasonic-flow">Ultrasonic flowmeter</option><option value="thermal-mass">Thermal mass flowmeter</option></select></label></div>
+                        <div><label class="filter-label">Medium<select name="medium" class="field mt-1.5"><option value="liquid">Liquid</option><option value="gas">Gas</option><option value="steam">Steam</option><option value="slurry">Slurry</option></select></label></div>
+                        <div><label class="filter-label">Flow (m³/h)<input name="flow" type="number" step="any" min="0" value="45" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Existing pipe <span class="normal-case font-normal">optional</span><select name="pipeDn" class="field mt-1.5"><option value="">Not known</option><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100">DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></label></div>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tool-size-dpflow" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-dpflow">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-dpflow">
+                        <div><p class="info-title !mb-1">DP flow sizing (orifice plate)</p><p class="text-sm">β ratio, orifice bore, pressure loss, straight runs and DP transmitter range (ISO 5167-2, simplified).</p></div>
+                        <div><label class="filter-label">Medium<select name="medium" class="field mt-1.5"><option value="liquid">Liquid</option><option value="gas">Gas</option><option value="steam">Steam</option></select></label></div>
+                        <div><label class="filter-label">Max. flow at operating conditions (m³/h)<input name="flow" type="number" step="any" min="0" value="50" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Density at operating conditions (kg/m³)<input name="density" type="number" step="any" min="0" value="1000" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Pipe size<select name="pipeDn" class="field mt-1.5"><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100" selected>DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></label></div>
+                        <div><label class="filter-label">Pipe inner diameter (mm) <span class="normal-case font-normal">optional</span><input name="pipeId" type="number" step="any" min="0" placeholder="overrides the pipe size" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Design differential pressure (mbar)<input name="dp" type="number" step="any" min="0" value="250" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Static pressure (bar g) <span class="normal-case font-normal">optional</span><input name="staticPressure" type="number" step="any" min="-1" placeholder="for gas / steam" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Viscosity (mPa·s) <span class="normal-case font-normal">optional</span><input name="viscosity" type="number" step="any" min="0" placeholder="e.g. 1 for water" class="field mt-1.5"></label></div>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tool-size-level" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-level">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-level">
+                        <div><p class="info-title !mb-1">Level sizing</p><p class="text-sm">Measuring range, antenna or probe length and hydrostatic sensor range for your tank.</p></div>
+                        <div><label class="filter-label">Technology<select name="technology" class="field mt-1.5"><option value="radar-level">Non-contact radar</option><option value="guided-radar">Guided radar</option><option value="hydrostatic-level">Hydrostatic level</option><option value="ultrasonic-level">Ultrasonic level</option></select></label></div>
+                        <div><label class="filter-label">Medium<select name="medium" class="field mt-1.5"><option value="liquid">Liquid</option><option value="solid">Bulk solid</option></select></label></div>
+                        <div><label class="filter-label">Tank height (m)<input name="height" type="number" step="any" min="0" value="8" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Nozzle (m) <span class="normal-case font-normal">optional</span><input name="nozzle" type="number" step="any" min="0" value="0.2" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Density (kg/m³) <span class="normal-case font-normal">optional</span><input name="density" type="number" step="any" min="0" value="1000" class="field mt-1.5"></label></div>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tool-size-pressure" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-pressure">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-pressure">
+                        <div><p class="info-title !mb-1">Pressure sizing</p><p class="text-sm">Sensor range, calibrated span and turndown for gauge, absolute or differential pressure.</p></div>
+                        <div><label class="filter-label">Measurement<select name="type" class="field mt-1.5"><option value="gauge">Gauge pressure</option><option value="absolute">Absolute pressure</option><option value="differential">Differential pressure</option></select></label></div>
+                        <div><label class="filter-label">Max. operating pressure (bar, or mbar for differential)<input name="maxPressure" type="number" step="any" min="0" value="10" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Medium<select name="medium" class="field mt-1.5"><option value="liquid">Liquid</option><option value="gas">Gas</option><option value="steam">Steam</option><option value="slurry">Slurry</option></select></label></div>
+                        <div><label class="filter-label">Process temperature (°C) <span class="normal-case font-normal">optional</span><input name="temperature" type="number" step="any" min="-200" value="80" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Static pressure (bar, differential only) <span class="normal-case font-normal">optional</span><input name="staticPressure" type="number" step="any" min="0" class="field mt-1.5"></label></div>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tool-size-temperature" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-temperature">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-temperature">
+                        <div><p class="info-title !mb-1">Temperature & thermowell sizing</p><p class="text-sm">Insertion length, sensor type and a velocity check of the thermowell.</p></div>
+                        <div><label class="filter-label">Pipe size<select name="pipeDn" class="field mt-1.5"><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100" selected>DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></label></div>
+                        <div><label class="filter-label">Process temperature (°C)<input name="temperature" type="number" step="any" min="-200" value="180" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Medium<select name="medium" class="field mt-1.5"><option value="liquid">Liquid</option><option value="gas">Gas</option><option value="steam">Steam</option></select></label></div>
+                        <div><label class="filter-label">Velocity (m/s) <span class="normal-case font-normal">optional</span><input name="velocity" type="number" step="any" min="0" class="field mt-1.5"></label></div>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
+                </div>
+            </div>
+            <div id="tool-size-analysis" class="tool-panel hidden" role="tabpanel" aria-labelledby="tab-size-analysis">
+                <div class="grid lg:grid-cols-[22rem_1fr] gap-8">
+                    <form class="sizing-form bg-white border border-brand-line rounded-panel shadow-sm p-6 space-y-4 self-start" data-sizing="size-analysis">
+                        <div><p class="info-title !mb-1">Analysis assembly sizing</p><p class="text-sm">The right assembly (flow cell, inline, retractable) for pH, conductivity or oxygen sensors in your pipe.</p></div>
+                        <div><label class="filter-label">Pipe size<select name="pipeDn" class="field mt-1.5"><option value="15">DN 15</option><option value="25">DN 25</option><option value="40">DN 40</option><option value="50">DN 50</option><option value="65">DN 65</option><option value="80">DN 80</option><option value="100" selected>DN 100</option><option value="125">DN 125</option><option value="150">DN 150</option><option value="200">DN 200</option><option value="250">DN 250</option><option value="300">DN 300</option><option value="350">DN 350</option><option value="400">DN 400</option><option value="500">DN 500</option><option value="600">DN 600</option></select></label></div>
+                        <div><label class="filter-label">Process temperature (°C) <span class="normal-case font-normal">optional</span><input name="temperature" type="number" step="any" min="-50" value="40" class="field mt-1.5"></label></div>
+                        <div><label class="filter-label">Process pressure (bar) <span class="normal-case font-normal">optional</span><input name="pressure" type="number" step="any" min="-1" value="4" class="field mt-1.5"></label></div>
+                        <label class="check"><input name="cleaning" type="checkbox"> Sensor must be removable during operation</label>
+                        <button class="btn-primary w-full">Calculate</button>
+                    </form>
+                    <div class="sizing-result" aria-live="polite">
+                        <div class="border border-dashed border-brand-line bg-white rounded-panel p-10 text-center">Enter your values and press <strong class="text-brand-ink">Calculate</strong>.</div>
+                    </div>
                 </div>
             </div>
         </div>

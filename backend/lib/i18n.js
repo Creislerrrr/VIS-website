@@ -76,7 +76,13 @@ function localizeCatalog(catalog, t, ownIds = new Set()) {
         translateProps(category, 'text');
     });
     copy.ehCategories.forEach((category) => { category.name = translateCategory(category.name); });
-    copy.industries.forEach((industry) => translateProps(industry, 'name', 'text'));
+    copy.industries.forEach((industry) => {
+        translateProps(industry, 'name', 'text', 'intro');
+        ['segments', 'challenges', 'requirements'].forEach((list) => {
+            if (industry[list]) industry[list] = industry[list].map((text) => t(text));
+        });
+        (industry.applications || []).forEach((application) => translateProps(application, 'name', 'text'));
+    });
     copy.products.forEach((product) => {
         translateProps(product, 'name', 'principle');
         product.highlights = product.highlights.map((highlight) => t(highlight));

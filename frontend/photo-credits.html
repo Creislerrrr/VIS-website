@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <!--
+        photo-credits.html: authors and licences of the photos from Wikimedia Commons (/photo-credits). The list comes
+        from images/photo-credits.json (written when the photos are added; see README → Photos). CC BY and CC BY-SA
+        photos must name the author and the licence, so keep this page linked in the footer.
+    -->
+    <title>Photo credits – VIS</title>
+    <meta name="description" content="Authors and licences of the photos used on the VIS website.">
+    <!-- @include partials/head.html -->
+</head>
+<body class="bg-brand-white text-brand-muted font-sans antialiased" data-page="credits">
+    <!-- @include partials/header.html -->
+
+    <main id="main">
+    <section class="page-band pt-32 pb-10 lg:pt-40 border-b border-brand-line">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Photo credits</span></nav>
+            <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Photo credits</h1>
+            <p class="max-w-3xl">The photos of industries and applications come from Wikimedia Commons and are used under free licences. Thank you to the photographers.</p>
+        </div>
+    </section>
+    <section class="py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-auto">
+            <table class="size-table credits-table">
+                <thead><tr><th>Photo</th><th>Title</th><th>Author</th><th>Licence</th></tr></thead>
+                <tbody id="credits" data-i18n-skip></tbody>
+            </table>
+        </div>
+    </section>
+    </main>
+
+    <!-- @include partials/footer.html -->
+
+    <script src="/js/i18n.js"></script>
+    <script src="/js/main.js"></script>
+    <script>
+        // Fills the table from images/photo-credits.json (texts as given by Wikimedia Commons, not translated).
+        (async () => {
+            const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const list = await (await fetch('/images/photo-credits.json')).json().catch(() => []);
+            document.getElementById('credits').innerHTML = list.map((p) => `<tr>
+                <td><img src="/${esc(p.file)}" alt="" loading="lazy" class="w-28 h-[4.4rem] object-cover rounded"></td>
+                <td><a href="${esc(p.source)}" class="text-brand-orange-dark hover:underline" rel="noopener" target="_blank">${esc(p.title)}</a></td>
+                <td>${esc(p.author)}</td>
+                <td>${p.licenseUrl ? `<a href="${esc(p.licenseUrl)}" class="hover:underline" rel="noopener" target="_blank">${esc(p.license)}</a>` : esc(p.license)}</td></tr>`).join('');
+        })();
+    </script>
+</body>
+</html>

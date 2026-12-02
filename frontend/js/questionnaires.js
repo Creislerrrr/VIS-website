@@ -10,7 +10,8 @@
  *   3. Fields with a "when" condition are only shown (and sent) when another answer matches.
  *   4. Answers are kept as a draft in localStorage while typing (contact details are shared by all questionnaires).
  *   5. "Send" → POST /api/questionnaire { form, answers, lang } → stored with the inquiries; the visitor gets a
- *      reference number. "Print / PDF" prints only the form.
+ *      reference number. "Download PDF" / "Print" create a real PDF document of the filled-in answers (pdfmake,
+ *      loaded from the CDN on first use; its Roboto font covers Latin, Cyrillic and Azerbaijani).
  *
  * Field types: text, email, number, textarea, choice (radio chips), multi (checkbox chips),
  * mnm (min / nom. / max numbers), minmax (min / max numbers); "units": true adds a unit input to a range.
@@ -21,7 +22,7 @@
     const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
     const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
-    const { t: T, lang: LANG } = window.I18N;
+    const { t: T, lang: LANG, locale: LOCALE } = window.I18N;
 
     const list = $('#q-list');
     const panel = $('#q-panel');
@@ -153,7 +154,8 @@
                             <p class="text-sm mt-1 max-w-2xl">${esc(form.text)}</p></div>
                     </div>
                     <div class="flex gap-2 shrink-0 no-print">
-                        <button type="button" class="btn-small" data-q-print>${T('Print / PDF')}</button>
+                        <button type="button" class="btn-small" data-q-pdf="download">${T('Download PDF')}</button>
+                        <button type="button" class="btn-small" data-q-pdf="print">${T('Print')}</button>
                         <button type="button" class="btn-small" data-q-clear>${T('Clear form')}</button>
                     </div>
                 </div>
@@ -295,18 +297,168 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || T('Request failed'));
             clearTimeout(saveDraft.timer);
+            lastSent = { form, answers, ref: data.id || '' };
             saveContact(answers);
             forget(draftKey(form.id));
             panel.querySelector('.q-form').outerHTML = `<div class="q-success">
                 <p class="text-lg font-bold text-brand-ink mb-1">${T('Thank you, your questionnaire has been sent.')}</p>
                 <p>${T('Reference number: {id}. An engineer will contact you shortly.', { id: `<strong>${esc(data.id || '')}</strong>` })}</p>
                 <p class="text-sm mt-1">${T('Installation sketches or drawings: send them to info@vis.az with this reference number.')}</p>
-                <button type="button" class="btn-small mt-4" data-q-back>${T('← All questionnaires')}</button></div>`;
+                <div class="flex flex-wrap gap-2 mt-4"><button type="button" class="btn-small" data-q-pdf="download">${T('Download PDF')}</button>
+                    <button type="button" class="btn-small" data-q-back>${T('← All questionnaires')}</button></div></div>`;
             panel.scrollIntoView({ behavior: 'smooth' });
         } catch (err) {
             showStatus(err.message === 'Failed to fetch' ? T('Could not reach the server. Please try again later.') : err.message, false);
         } finally {
             button.disabled = false;
+        }
+    }
+
+    // ---------- PDF of the answers ----------
+    const PDFMAKE = 'https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.12/';
+    /** The last sent questionnaire (the success box offers its PDF with the reference number). */
+    let lastSent = null;
+    let pdfReady = null;
+    let logoData = null;
+
+    const loadScript = (src) => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+    });
+    /** pdfmake + its fonts, loaded once on the first PDF (≈ 2 MB, so not with the page). */
+    const loadPdfMake = () => (pdfReady ||= loadScript(`${PDFMAKE}pdfmake.min.js`)
+        .then(() => loadScript(`${PDFMAKE}vfs_fonts.min.js`))
+        .catch((err) => { pdfReady = null; throw err; }));
+
+    /** The VIS logo as a data URL for the PDF header ('' if it cannot be loaded). */
+    async function logo() {
+        if (logoData !== null) return logoData;
+        try {
+            const blob = await (await fetch('/images/logo.png')).blob();
+            logoData = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(blob);
+            });
+        } catch {
+            logoData = '';
+        }
+        return logoData;
+    }
+
+    /** An answer as readable text: option labels instead of values, ranges as "min. 2 · nom. 5 · max. 8 bar". */
+    function answerText(field, value) {
+        const label = (v) => field.options?.find(([option]) => option === v)?.[1] ?? v;
+        if (field.type === 'choice') return label(value);
+        if (field.type === 'multi') return value.map(label).join(', ');
+        if (RANGE_PARTS[field.type]) {
+            const parts = RANGE_PARTS[field.type].filter((part) => value[part] !== undefined)
+                .map((part) => `${partLabel(part)} ${value[part]}`);
+            return `${parts.join('  ·  ')}${value.unit ? ` ${value.unit}` : ''}` || value.unit || '';
+        }
+        return String(value);
+    }
+
+    const ORANGE = '#DF6C1F';
+    const INK = '#263040';
+    const MUTED = '#5E6878';
+
+    /** The pdfmake document: header, title, date / reference, one question–answer table per answered section. */
+    async function pdfDefinition(form, answers, ref) {
+        const date = new Date().toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' }); // 02.12.2026
+        const group = q.groups.find((g) => g.id === form.group)?.name || '';
+        const sections = sectionsOf(form).map((section) => ({
+            title: section.title,
+            rows: section.fields.filter((field) => answers[field.id] !== undefined)
+                .map((field) => [{ text: field.label, color: MUTED }, { text: answerText(field, answers[field.id]), color: INK }]),
+        })).filter((section) => section.rows.length);
+        const image = await logo();
+        const content = [
+            {
+                columns: [
+                    image ? { image, width: 70 } : { text: 'VIS', fontSize: 22, bold: true, color: ORANGE },
+                    {
+                        stack: [
+                            { text: 'Vantage Industrial Supply & Services', bold: true, color: INK },
+                            { text: 'Baku, Azerbaijan  ·  info@vis.az  ·  +994 12 000 00 00', fontSize: 8, color: MUTED },
+                        ],
+                        alignment: 'right',
+                        margin: [0, 6, 0, 0],
+                    },
+                ],
+            },
+            { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 2, lineColor: ORANGE }], margin: [0, 10, 0, 16] },
+            { text: group.toUpperCase(), fontSize: 8, bold: true, color: ORANGE, characterSpacing: 1.5 },
+            { text: form.title, fontSize: 18, bold: true, color: INK, margin: [0, 2, 0, 6] },
+            {
+                text: [
+                    T('Date: {date}', { date }),
+                    ref ? `      ${T('Reference number: {id}', { id: ref }).replace(/<[^>]+>/g, '')}` : '',
+                ],
+                fontSize: 9,
+                color: MUTED,
+                margin: [0, 0, 0, 10],
+            },
+        ];
+        if (!sections.length) {
+            content.push({ text: T('No answers yet: fill in the form first.'), italics: true, color: MUTED, margin: [0, 20, 0, 0] });
+        }
+        sections.forEach((section, i) => {
+            content.push({ text: `${i + 1}.  ${section.title}`, fontSize: 11, bold: true, color: INK, margin: [0, 14, 0, 6] });
+            content.push({
+                table: { widths: ['38%', '*'], body: section.rows, dontBreakRows: true },
+                layout: {
+                    hLineWidth: () => 0.5,
+                    vLineWidth: () => 0,
+                    hLineColor: () => '#E5E8ED',
+                    paddingTop: () => 5,
+                    paddingBottom: () => 5,
+                    fillColor: (row) => (row % 2 ? null : '#F8F9FB'),
+                },
+                fontSize: 9,
+            });
+        });
+        return {
+            info: { title: `VIS – ${form.title}`, author: answers.company || 'VIS website', creator: 'VIS website' },
+            pageSize: 'A4',
+            pageMargins: [40, 40, 40, 50],
+            defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.15 },
+            content,
+            footer: (page, pages) => ({
+                columns: [
+                    { text: `VIS  ·  ${form.title}`, color: MUTED },
+                    { text: T('Page {n} of {total}', { n: page, total: pages }), alignment: 'right', color: MUTED },
+                ],
+                fontSize: 8,
+                margin: [40, 20, 40, 0],
+            }),
+        };
+    }
+
+    /** "Download PDF" / "Print": the answers of the open form, or of the questionnaire just sent. */
+    async function makePdf(button) {
+        const source = current && $('#q-form') ? { form: current, answers: readAnswers(current), ref: '' } : lastSent;
+        if (!source) return;
+        const print = button.dataset.qPdf === 'print';
+        // Print opens a window: it must be opened during the click, or the browser blocks it as a pop-up.
+        const win = print ? window.open('', '_blank') : null;
+        const label = button.textContent;
+        button.disabled = true;
+        button.textContent = T('Preparing PDF…');
+        try {
+            await loadPdfMake();
+            const doc = window.pdfMake.createPdf(await pdfDefinition(source.form, source.answers, source.ref));
+            if (print) doc.print({}, win);
+            else doc.download(`VIS-${source.form.id}-${new Date().toISOString().slice(0, 10)}.pdf`);
+        } catch {
+            win?.close();
+            alert(T('The PDF could not be created. Please check your internet connection and try again.'));
+        } finally {
+            button.disabled = false;
+            button.textContent = label;
         }
     }
 
@@ -354,9 +506,8 @@
         panel.addEventListener('click', (e) => {
             if (e.target.closest('[data-q-back]')) {
                 close();
-            } else if (e.target.closest('[data-q-print]')) {
-                document.documentElement.classList.add('q-printing');
-                window.print();
+            } else if (e.target.closest('[data-q-pdf]')) {
+                makePdf(e.target.closest('[data-q-pdf]'));
             } else if (e.target.closest('[data-q-clear]')) {
                 clearTimeout(saveDraft.timer);
                 forget(draftKey(current.id));
@@ -391,7 +542,6 @@
             e.preventDefault();
             submit(current);
         });
-        window.addEventListener('afterprint', () => document.documentElement.classList.remove('q-printing'));
         window.addEventListener('hashchange', followHash);
     }
 

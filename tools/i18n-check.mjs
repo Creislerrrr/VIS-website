@@ -7,7 +7,7 @@
 //
 // Needs Node 22+ and Chromium (the static page is read in a real browser with the same code as js/i18n.js).
 // Sources of keys:
-//   - the pages (/, /products, /applicator, with their partials): I18N.collect() on a freshly parsed copy of each
+//   - the pages (/, /products, /applicator, /industries, with their partials): I18N.collect() on a freshly parsed copy of each
 //   - frontend/js/main.js, frontend/js/questionnaires.js: T('…') calls · backend/server.js: t('…') calls
 //   - backend/lib/applicator.js: every quoted sentence (messages are also kept in maps)
 //   - catalog texts: localizeCatalog() from backend/lib/i18n.js with a recording translator
@@ -120,7 +120,7 @@ async function readPageKeys() {
     // A freshly parsed copy, so texts that main.js has already rendered into the page are not counted.
     const answer = await send('Runtime.evaluate', { awaitPromise: true, returnByValue: true, expression: `(async () => {
         const keys = [];
-        for (const page of ['/', '/products', '/applicator']) {
+        for (const page of ['/', '/products', '/applicator', '/industries', '/photo-credits']) {
             const html = await (await fetch(page)).text();
             keys.push(...I18N.collect(new DOMParser().parseFromString(html, 'text/html')));
         }

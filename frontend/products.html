@@ -2,13 +2,13 @@
 <html lang="en" class="scroll-smooth">
 <head>
     <!--
-        products.html: the product finder page (Emerson + Endress+Hauser portfolio). Served at /products by
+        products.html: the product finder page (portfolio of the partner manufacturers). Served at /products by
         backend/server.js, which also inserts the shared partials (partials/head.html, header.html, footer.html).
         The filters and the product grid are filled by js/main.js from the catalog; filters can come from the URL
         (?category= ?q= ?tech= ?family=) and the URL follows the filters. Translations: see the comment in index.html.
     -->
     <title>Product finder – VIS</title>
-    <meta name="description" content="Find Emerson and Endress+Hauser instruments, analyzers, valves and actuators by category, technology or product line.">
+    <meta name="description" content="Find instruments, analyzers, valves and actuators from our partner manufacturers by category, technology or product line.">
     <!-- @include partials/head.html -->
 </head>
 <body class="bg-brand-white text-brand-muted font-sans antialiased" data-page="products">
@@ -20,7 +20,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <nav aria-label="Breadcrumb" class="text-sm mb-3"><a href="/" class="hover:text-brand-orange-dark">Home</a> <span aria-hidden="true">/</span> <span class="text-brand-ink">Products</span></nav>
             <h1 class="text-3xl sm:text-4xl font-bold text-brand-ink tracking-tight mb-3">Product finder</h1>
-            <p class="max-w-3xl">Instruments, analyzers, valves and actuators from Emerson (Rosemount, Micro Motion, Fisher, Keystone and more) and Endress+Hauser, all available through VIS. Filter by category, technology or product line, open the details and add products to your inquiry list.</p>
+            <p class="max-w-3xl">Instruments, analyzers, valves and actuators from our partner manufacturers, all available through VIS. Filter by category, technology or product line, open the details and add products to your inquiry list.</p>
         </div>
     </section>
 
@@ -28,7 +28,7 @@
     <section id="products" class="py-14">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
-                <p class="text-sm">Emerson products first; other brands are listed under <a href="/#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
+                <p class="text-sm">All manufacturers and their product families are listed under <a href="/#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
                 <p id="product-summary" class="text-sm font-medium text-brand-ink" aria-live="polite"></p>
             </div>
 

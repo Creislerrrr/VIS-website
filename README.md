@@ -3,34 +3,50 @@
 Website based on `VIS-WebSite.zip`, redesigned in a light theme (orange accent) after the sites of
 Endress+Hauser (incl. the Applicator tool), VEGA, WIKA, Emerson, Siemens, ABB and Pepperl+Fuchs.
 
-**Pages:** home (`/`), product finder (`/products`), Applicator (`/applicator`).
+**Pages:** home (`/`), product finder (`/products`), Applicator (`/applicator`), industries (`/industries`),
+photo credits (`/photo-credits`). Every page has the header, the footer, the contact form and the inquiry list.
 
-**Features:** online questionnaires (16 forms: instrument selection, datasheets, calibration) · product finder (Emerson + Endress+Hauser) with filters and search · mega menu · VIS Applicator (technology selection +
-flowmeter sizing) · English / Russian / Azerbaijani · control & safety systems (ICSS specification → Emerson products) · valve datasheet in the inquiry · industries · brand overview · services · FAQ · inquiry list (like a cart) that is sent
-with the contact form.
+**Brands:** all eleven partner manufacturers are presented the same way (no lead brand, no highlighted brand, no brand
+sorted first). The product finder holds the portfolios that are loaded as data (currently the Emerson and
+Endress+Hauser files); every other brand appears through its technology families.
+
+**Features:** online questionnaires (16 forms: instrument selection, datasheets, calibration) with PDF download ·
+product finder with filters and search · mega menu · VIS Applicator (selection by process conditions or by industry,
+six sizing tools incl. orifice plates) · industries with a guided choice for non-experts and real photos ·
+English / Russian / Azerbaijani · control & safety systems (ICSS specification) · valve datasheet in the inquiry ·
+brand overview · services · FAQ · inquiry list (like a cart) sent with the contact form · email notification of every
+inquiry and questionnaire.
 
 ```
 VIS-Website/
-├── frontend/              static site (served by the backend)
-│   ├── index.html         home page: categories, Applicator teaser, questionnaires, ICSS, industries, brands, services, FAQ, contact
-│   ├── products.html      product finder page (/products)
-│   ├── applicator.html    Applicator page (/applicator)
-│   ├── partials/          head.html, header.html, footer.html (incl. dialogs): shared by all pages
+├── frontend/                 static site (served by the backend)
+│   ├── index.html            home: categories, Applicator teaser, questionnaires, ICSS, industries, brands, services, FAQ
+│   ├── products.html         product finder (/products)
+│   ├── applicator.html       Applicator tools (/applicator)
+│   ├── industries.html       guided choice + industries in detail (/industries)
+│   ├── photo-credits.html    authors and licences of the photos (/photo-credits)
+│   ├── partials/             shared by all pages: head.html, header.html, contact.html, footer.html (incl. dialogs)
 │   ├── css/styles.css
-│   ├── js/main.js         catalog UI, filters, Applicator, inquiry list, contact form (page-aware)
-│   ├── js/questionnaires.js  online questionnaires on the home page
-│   ├── js/i18n.js         language switch (EN / RU / AZ) and translation of the page
-│   ├── i18n/              ru.json, az.json (English text → translation), keys.json (all English texts)
-│   └── images/            logo, favicon, hero photo, category + plant illustrations (SVG)
-│       └── products/      one illustration per product family (<id>.svg)
+│   ├── js/main.js            catalog UI, finder, Applicator tools, industries + guide, inquiry list, contact form
+│   ├── js/questionnaires.js  online questionnaires (home page) incl. PDF
+│   ├── js/i18n.js            language switch (EN / RU / AZ) and translation of the page
+│   ├── i18n/                 ru.json, az.json (English text → translation), keys.json (all English texts)
+│   └── images/               logo, favicon, hero photo, category + plant illustrations (SVG)
+│       ├── products/         one illustration per product family (<id>.svg)
+│       ├── industries/       photo per industry (<industry id>.jpg)
+│       ├── guide/            photo per "what to measure" type (flow, level, pressure, temperature, analysis, other)
+│       ├── applications/     photo per application (<application id>.jpg)
+│       └── photo-credits.json  author, licence and source of every photo
 ├── backend/
-│   ├── server.js          zero-dependency Node server
-│   ├── lib/applicator.js  selection + sizing logic
-│   ├── lib/i18n.js        server-side translations (catalog texts, messages)
-│   └── data/              questionnaires.json (the online questionnaires), catalog.json (technologies, industries, FAQ, ICSS requirements, valve datasheet fields),
-│                          emerson-products.json, icss-products.json, eh-products.json, product-info.json,
-│                          inquiries.json (git-ignored)
-├── tools/                 scripts: translation check, building the Emerson / E+H product lists
+│   ├── server.js             zero-dependency Node server
+│   ├── lib/applicator.js     selection + sizing logic
+│   ├── lib/i18n.js           server-side translations (catalog texts, messages)
+│   ├── lib/mailer.js         email notifications (minimal SMTP client)
+│   └── data/                 catalog.json (technologies, categories, FAQ, ICSS, valve datasheet fields),
+│                             industries.json, questionnaires.json, emerson-products.json, icss-products.json,
+│                             eh-products.json, product-info.json, inquiries.json (received inquiries)
+├── tools/                    translation check, Emerson / E+H product lists, image prompts
+├── IMAGE-PROMPTS.md          prompts for the photos that are still missing
 └── package.json
 ```
 
@@ -38,11 +54,15 @@ VIS-Website/
 
 ```bash
 npm start            # http://127.0.0.1:3000
-npm run dev          # auto-restart on changes
+npm run dev          # restarts automatically when server.js or backend/lib/*.js changes
 PORT=8080 HOST=0.0.0.0 npm start
 ```
 
 No `npm install` is needed. You need Node 18 or newer.
+
+The server reads the data files (`backend/data/*.json`) and the translations only at start-up: after changing them,
+restart it (`npm run dev` restarts by itself only for code changes). Pages, partials, CSS, JS and photos are read on
+every request, so a reload of the page is enough.
 
 ### Email notifications
 
@@ -57,40 +77,59 @@ SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=you@gmail.com SMTP_PASS='abcd e
 ```
 The server log shows `[mail] sent to …` or the SMTP error for each message.
 
+### Git: data files
+
+`.gitignore` ignores `backend/data/*.json`, so the data files (`catalog.json`, `industries.json`,
+`questionnaires.json`, the product lists …) are **not committed** and a fresh clone does not run. Add them with
+`git add -f backend/data/<file>.json`, or change the rule so it only ignores `inquiries.json` (customer data).
+
 ## Start here (new to the project?)
 
-The site has three pages (`index.html`, `products.html`, `applicator.html`) plus a small Node server. There is no
-framework and no build step. The only thing the server adds: a line `<!-- @include partials/header.html -->` in a page
-is replaced by that file, so the header, footer and dialogs exist once (`frontend/partials/`). `<body data-page="…">`
-tells `js/main.js` which page it runs on. Links from one page to another carry the choice in the URL:
-`/products?category=flow`, `/products?q=rosemount`, `/applicator?variable=level`, `/#q-flow` (opens a questionnaire).
+The site has five pages plus a small Node server. There is no framework and no build step. The only thing the server
+adds: a line `<!-- @include partials/header.html -->` in a page is replaced by that file, so the header, the contact
+form, the footer and the dialogs exist once (`frontend/partials/`). `<body data-page="…">` tells `js/main.js` which
+page it runs on. Links from one page to another carry the choice in the URL:
 
-**What happens when someone opens the site**
+| URL | Opens |
+|-----|-------|
+| `/products?category=flow`, `?q=rosemount`, `?tech=coriolis`, `?family=…` | the finder with these filters |
+| `/applicator?tool=size-dpflow` | one Applicator tool (see "Applicator tools") |
+| `/applicator?variable=level` | the selection with that variable, already run |
+| `/applicator?tool=industry&industry=power&app=drum-level` | the selection with the preset of an application |
+| `/industries?id=water`, `/industries#guide` | one industry / the guided choice |
+| `/#q-flow`, `/#q-group-calibration` | a questionnaire / a group of questionnaires |
 
-1. `backend/server.js` sends `index.html`, the CSS, the JS files and the images (it is a plain static file server).
+**What happens when someone opens a page**
+
+1. `backend/server.js` sends the page (with its partials), the CSS, the JS files and the images.
 2. In the browser, `js/i18n.js` runs first: it picks the language (EN / RU / AZ), loads `i18n/<lang>.json` and replaces
    the English texts of the page with the translations.
-3. `js/main.js` then asks the server for the catalog (`GET /api/catalog?lang=ru`): all products, categories,
-   industries, FAQ … already translated by `backend/lib/i18n.js`.
-4. `main.js` builds the dynamic parts from that catalog (menu, product finder, brands, industries, FAQ) and listens
-   for clicks (one click handler for the whole page, see `bindEvents()`).
-5. The **Applicator** form is sent to `POST /api/applicator/select`; `backend/lib/applicator.js` scores every
-   technology for the process conditions and sizes the suitable ones. `main.js` shows the result.
+3. `js/main.js` asks the server for the catalog (`GET /api/catalog?lang=ru`: products, categories, industries,
+   questionnaires, FAQ …, already translated by `backend/lib/i18n.js`) and for the list of photos (`GET /api/photos`).
+4. `main.js` builds the dynamic parts of that page (menu, finder, Applicator tools, industries, brands, FAQ) and listens
+   for clicks (one click handler for the whole page, see `bindEvents()`). On the home page it hands the catalog to
+   `js/questionnaires.js` (event `vis:catalog`).
+5. The **Applicator** sends its forms to `POST /api/applicator/select` or `/api/applicator/sizing`;
+   `backend/lib/applicator.js` ranks and sizes, `main.js` shows the result.
 6. Products the visitor adds go into the **inquiry list** (kept in the browser's `localStorage`). The contact form sends
-   the list to `POST /api/contact`; the server checks it and saves it in `backend/data/inquiries.json`.
+   the list to `POST /api/contact`; questionnaires go to `POST /api/questionnaire`. The server checks them, saves them
+   in `backend/data/inquiries.json` and emails them.
 
 **Where do I change …?**
 
 | I want to change …                               | File |
 |--------------------------------------------------|------|
-| a text, section or layout of a page              | `frontend/index.html`, `products.html`, `applicator.html` (+ the translation in `frontend/i18n/ru.json`, `az.json`) |
-| the header, footer or dialogs (all pages)        | `frontend/partials/` |
+| a text, section or layout of a page              | `frontend/*.html` (+ the translation in `frontend/i18n/ru.json`, `az.json`) |
+| the header, contact form, footer or dialogs      | `frontend/partials/` |
 | a questionnaire (fields, options, conditions)    | `backend/data/questionnaires.json` |
-| colours, spacing, look of buttons/cards          | `frontend/css/styles.css` (Tailwind classes in `index.html` for the rest) |
-| products, categories, industries, FAQ            | `backend/data/catalog.json`, `emerson-products.json`, `eh-products.json`, `icss-products.json` |
+| an industry, its applications and presets        | `backend/data/industries.json` |
+| a photo of an industry / application             | `frontend/images/industries|guide|applications/` (+ `photo-credits.json`) |
+| colours, spacing, look of buttons/cards          | `frontend/css/styles.css` (Tailwind classes in the HTML for the rest) |
+| products, categories, FAQ                        | `backend/data/catalog.json`, `emerson-products.json`, `eh-products.json`, `icss-products.json` |
 | the texts in the product details window          | `backend/data/product-info.json` |
 | how the Applicator chooses / sizes               | `backend/lib/applicator.js` |
-| what happens on a click, how lists are drawn     | `frontend/js/main.js` |
+| what happens on a click, how lists are drawn     | `frontend/js/main.js` (questionnaires: `js/questionnaires.js`) |
+| who receives the emails                          | `MAIL_TO` environment variable (see "Email notifications") |
 | a translation                                    | `frontend/i18n/ru.json` / `az.json`, then run `node tools/i18n-check.mjs` |
 
 Every source file starts with a comment that explains what it does, and the files are split into sections
@@ -100,57 +139,67 @@ Every source file starts with a comment that explains what it does, and the file
 
 | Method | Path              | Description |
 |--------|-------------------|-------------|
-| GET    | `/api/catalog`    | Products, categories, industries, brands, FAQ |
+| GET    | `/api/catalog?lang=` | Products, categories, industries, questionnaires, brands, FAQ (translated, gzipped) |
+| GET    | `/api/photos`     | The photo files that exist in `images/industries`, `images/guide`, `images/applications` (read on every request) |
 | POST   | `/api/applicator/select` | `{variable, medium, temperature, pressure, conductivity, ex, hygienic}` + optional sizing values (`flow, pipeDn, height, nozzle, density, dp, velocity, cleaning`) → ranked technologies, each suitable one with `sizing` |
-| POST   | `/api/applicator/sizing` | `{variable, …}`: flow `{technology, medium, flow, pipeDn?}` → velocity per DN + recommended DN; level `{technology, medium, height, nozzle?, density?}`; pressure `{type, maxPressure, medium, temperature?, staticPressure?}`; temperature `{pipeDn, temperature, medium, velocity?}`; analysis `{pipeDn, temperature?, pressure?, cleaning?}` → headline, values, notes |
-| POST   | `/api/questionnaire` | `{form, answers, lang}`: checked against `questionnaires.json` (required fields, numbers, known options; fields hidden by their `when` condition are dropped) → stored in `inquiries.json` with `type: "questionnaire"`, the raw `answers` and a readable English `summary` → `{ok, id}` (the visitor's reference number) |
-| POST   | `/api/contact`    | (also emailed, see above) JSON `{name, company, email, message, project?, items?}` (`project` = the customer's project name / reference; each item: `{id, qty, tag, tagNo, datasheet?}`; `datasheet` is required for valves and actuators, see below) → saved to `backend/data/inquiries.json` |
+| POST   | `/api/applicator/sizing` | `{variable, …}`: flow `{technology, medium, flow, pipeDn?}` → velocity per DN + recommended DN; dpflow `{medium, flow, density, pipeDn or pipeId, dp?, staticPressure?, viscosity?}` → β, bore, pressure loss, straight runs, DP range; level `{technology, medium, height, nozzle?, density?}`; pressure `{type, maxPressure, medium, temperature?, staticPressure?}`; temperature `{pipeDn, temperature, medium, velocity?}`; analysis `{pipeDn, temperature?, pressure?, cleaning?}` → headline, values, notes |
+| POST   | `/api/questionnaire` | `{form, answers, lang}`: checked against `questionnaires.json` (required fields, numbers, known options; fields hidden by their `when` condition are dropped) → stored in `inquiries.json` with `type: "questionnaire"`, the raw `answers` and a readable English `summary`, emailed → `{ok, id}` (the visitor's reference number) |
+| POST   | `/api/contact`    | `{name, company, email, message, project?, items?}` (`project` = the customer's project name / reference; each item: `{id, qty, tag, tagNo, datasheet?}`; `datasheet` is required for valves and actuators, see below) → saved to `inquiries.json`, emailed |
 | GET    | `/api/inquiries`  | List inquiries; needs `ADMIN_TOKEN` env var + header `Authorization: Bearer <token>` |
 | GET    | `/api/health`     | Health check |
 
 ## Notes
 - Tailwind is loaded from the CDN (as in the original). For production, consider building Tailwind locally.
-- Swap the SVG illustrations in `frontend/images/` for real product photos whenever you have them. Keep the same filenames, or update the paths in `index.html`.
-- Products and texts live in `backend/data/catalog.json`; edit that file to change the portfolio.
-- Phone number and email address in `index.html` are placeholders.
-- Every product in `catalog.json` has an `image` path. To use a real photo, put it in `frontend/images/products/` and change that path.
+  pdfmake (questionnaire PDFs) is also loaded from a CDN, on the first PDF click.
+- Phone number and email address in `frontend/partials/` (header, contact form, footer) are placeholders.
+- Every product in `catalog.json` has an `image` path. To use a real photo, put it in `frontend/images/products/` and
+  change that path.
 
-## Emerson portfolio (lead brand)
+## Applicator tools
 
-- Emerson is the lead brand: Emerson products come first in the product finder and in every product list.
-- **E+H only where Emerson has no equivalent:** the server leaves out every E+H product whose technology (Coriolis, radar,
-  pH, pressure transmitter, …) Emerson also covers (see `backend/server.js`). `eh-products.json` keeps the full E+H
-  portfolio, so removing that filter brings the products back.
-- `backend/data/emerson-products.json` (~760 products: Rosemount, Micro Motion, Flexim, Fisher, Keystone, …) is built from
-  the official Emerson product sitemap (`https://www.emerson.com/en.sitemap-index.xml`, spare-part numbers left out):
-  ```bash
-  python3 tools/fetch-emerson-pages.py tools/emerson-sitemap-urls.txt tools/emerson-pages.json   # names + descriptions, slow (rate limit)
-  python3 tools/build-emerson-catalog.py tools/emerson-sitemap-urls.txt tools/emerson-pages.json backend/data/emerson-products.json
-  ```
-  The fetch step is optional: emerson.com rate-limits it heavily (HTTP 429). Without it, names are made from the URL.
-- Product photos work like for E+H: set `image` in `emerson-products.json` (kept when rebuilding).
+- `/applicator` shows tabs; `?tool=<id>` opens one:
+  - **Selection:** `select` (by process conditions: ranks every technology for medium, temperature, pressure, Ex,
+    hygienic, conductivity; optional sizing values size each suitable one in the same result) and `industry`
+    (by industry & application: fills in the preset of a typical application and runs the selection).
+  - **Sizing:** `size-flow` (meter size and velocity per DN, check of the existing pipe), `size-dpflow` (orifice plate,
+    ISO 5167-2 simplified: β, bore, permanent pressure loss, straight runs, DP transmitter range, Reynolds number),
+    `size-level` (range, antenna, probe length, hydrostatic sensor range), `size-pressure` (sensor range, span,
+    turndown), `size-temperature` (insertion length, sensor type, thermowell velocity check), `size-analysis`
+    (assembly for the pipe size).
+- Every result offers "Add to inquiry", the product details and the matching questionnaire.
+- Logic: `backend/lib/applicator.js` (pure functions; `/api/applicator/select` and `/api/applicator/sizing`).
 
-## Product details & sizing
+## Industries
 
-- The product details window shows written information instead of a link to the manufacturer: overview, product-line
-  and product-type texts from `backend/data/product-info.json`, the measuring principle and typical technology data
-  from `catalog.json`, typical industries and the VIS services. Edit `product-info.json` to change the texts.
-- The **Applicator** is one form: process conditions (step 1) rank the technologies, and the optional sizing values
-  (step 2) size every suitable technology in the same result. Sizing covers flow (pipe DN, with a check of the existing pipe), level (range, antenna, probe length,
-  hydrostatic sensor range), pressure (sensor range, span, turndown), temperature (insertion length, sensor type) and
-  liquid analysis (assembly and installation for the pipe size). Logic: `backend/lib/applicator.js`.
+- `backend/data/industries.json`: 13 industries (oil & gas, refining, gas processing & LNG, chemical, power, hydrogen &
+  energy transition, water, food, life sciences, mining & metals, pulp & paper, marine, utilities). Each has a short
+  `text` (home card), an `intro`, `segments`, `challenges`, `requirements` and `applications`.
+- An application: `name`, `text`, recommended `technologies` (ids from `catalog.json` → products), the matching
+  `questionnaire` id, and preset process conditions for the Applicator (`variable`, `medium`, `temperature`, `pressure`,
+  `ex`, `hygienic`, `conductivity`, sizing values such as `flow`, `pipeDn`, `height`). Without `variable` the
+  application has no Applicator button.
+- **Guided choice** on top of `/industries`, for visitors without technical knowledge: industry → what to measure
+  (plain words, grouped by the applications' `variable`) → application (skipped when only one fits) → result with
+  "Show me the products" (`/products?tech=…`, the first recommended technology that has products),
+  "Size it for my process" (Applicator with the preset) and "Let an engineer choose" (questionnaire). "Not sure? Ask
+  an engineer" writes the choices so far into the contact form. `/industries#guide` links straight to it; a home page
+  card (`/industries?id=…`) starts it at step 2.
+- Below it, "All industries in detail": intro, segments, challenges, applications and product families per industry.
+  The "Typical industries" in the product details come from this file too.
 
-## Endress+Hauser portfolio
+## Photos (industries, guide, applications)
 
-- `backend/data/eh-products.json` holds the full E+H portfolio (~1,000 products), built from the official
-  E+H sitemap: `python3 tools/build-eh-catalog.py tools/eh-sitemap-urls.txt backend/data/eh-products.json`
-  (re-running keeps existing photos).
-- **Product photos:** get the official images from Endress+Hauser (partner portal / sales contact), put them
-  in one folder and run `python3 tools/import-images.py <folder>` (add `--dry-run` first to check the matching).
-  File names must contain the product name or model code, e.g. `Promag_W400.jpg`, `FMR62B.png`.
-  Photos are converted to a uniform 800x600 white-background JPEG in `frontend/images/eh/`.
-  Products without a photo show the matching technology illustration.
-- Confirm with Endress+Hauser that VIS may use their product photos on the website before going live.
+- Files: `frontend/images/industries/<industry id>.jpg`, `frontend/images/guide/<flow|level|pressure|temperature|analysis|other>.jpg`,
+  `frontend/images/applications/<application id>.jpg` (also .png / .webp), landscape 16:10, about 1600 × 1000 px.
+  `GET /api/photos` lists what exists, so a new photo shows after a reload; until then the icon / drawing is shown.
+- **63 of the 77 are real photos** from Wikimedia Commons and Openverse (Flickr), under free licences that allow
+  commercial use (CC0, public domain, CC BY, CC BY-SA). Author, licence and source of each are in
+  `frontend/images/photo-credits.json` and shown on `/photo-credits` (linked in the footer). CC BY and CC BY-SA
+  **require** that attribution, so keep the page. When you replace a photo with your own, remove its entry.
+- **14 are still missing** (level, analysis, furnace, hot vessels, steam flow, drum level, SWAS, CEMS, WFI, media
+  preparation, stock chest, bunkering, engine room, steam metering). `IMAGE-PROMPTS.md` lists their image-generation
+  prompts first (shared style, negative prompt, exact file names). It is built by `python3 tools/build-image-prompts.py`
+  from `industries.json`: re-run it after adding industries or applications (it reports new ones without a scene).
 
 ## Online questionnaires
 
@@ -164,9 +213,41 @@ Every source file starts with a comment that explains what it does, and the file
   `"when": {"field": "x", "in": ["Yes"]}` shows the field only for those answers. Options are English strings; they are
   stored in English and translated for display (add the translations to `ru.json` / `az.json`).
 - In the browser: answers are kept as a draft (localStorage) until sent, contact details are reused across forms,
-  "Print / PDF" prints just the form, `/#q-<id>` opens a form directly.
-- Note: `.gitignore` ignores `backend/data/*.json`, so `questionnaires.json` (like `catalog.json`) is not committed
-  unless you add it with `git add -f`.
+  `/#q-<id>` opens a form directly.
+- **PDF:** "Download PDF" and "Print" create a real PDF document of the answers (not a print of the page): VIS logo and
+  contact line, questionnaire title, date, one question–answer table per answered section, readable option labels,
+  page numbers; file name `VIS-<form>-<date>.pdf`. After sending, the thank-you box offers the same PDF with the
+  reference number. Made with pdfmake (Roboto font: Latin, Cyrillic, Azerbaijani), loaded from the CDN on the first click.
+
+## Emerson and Endress+Hauser portfolios
+
+- No brand is sorted first: the finder orders by featured product pages, photos, current models and product-line size.
+- **E+H only where Emerson has no equivalent:** the server leaves out every E+H product whose technology (Coriolis, radar,
+  pH, pressure transmitter, …) Emerson also covers (see `backend/server.js`). `eh-products.json` keeps the full E+H
+  portfolio, so removing that filter brings the products back.
+- `backend/data/emerson-products.json` (~760 products: Rosemount, Micro Motion, Flexim, Fisher, Keystone, …) is built from
+  the official Emerson product sitemap (`https://www.emerson.com/en.sitemap-index.xml`, spare-part numbers left out):
+  ```bash
+  python3 tools/fetch-emerson-pages.py tools/emerson-sitemap-urls.txt tools/emerson-pages.json   # names + descriptions, slow (rate limit)
+  python3 tools/build-emerson-catalog.py tools/emerson-sitemap-urls.txt tools/emerson-pages.json backend/data/emerson-products.json
+  ```
+  The fetch step is optional: emerson.com rate-limits it heavily (HTTP 429). Without it, names are made from the URL.
+- `backend/data/eh-products.json` holds the full E+H portfolio (~1,000 products), built from the official
+  E+H sitemap: `python3 tools/build-eh-catalog.py tools/eh-sitemap-urls.txt backend/data/eh-products.json`
+  (re-running keeps existing photos).
+- **Product photos:** set `image` in `emerson-products.json` (kept when rebuilding). For E+H, get the official images
+  (partner portal / sales contact), put them in one folder and run `python3 tools/import-images.py <folder>` (add
+  `--dry-run` first to check the matching). File names must contain the product name or model code, e.g.
+  `Promag_W400.jpg`, `FMR62B.png`. Photos are converted to a uniform 800x600 white-background JPEG in
+  `frontend/images/eh/`. Products without a photo show the matching technology illustration.
+- Confirm with the manufacturers that VIS may use their product photos on the website before going live.
+
+## Product details
+
+- The product details window shows written information instead of a link to the manufacturer: overview, product-line
+  and product-type texts from `backend/data/product-info.json`, the measuring principle and typical technology data
+  from `catalog.json`, typical industries (from `industries.json`) and the VIS services. Edit `product-info.json` to
+  change the texts.
 
 ## Valve datasheet
 
@@ -201,23 +282,24 @@ Every source file starts with a comment that explains what it does, and the file
 - **The English text is the key.** `frontend/i18n/ru.json` and `az.json` map each English text to its translation.
   A missing translation simply shows the English text, so a new English text never breaks the page.
 - Where texts come from and who translates them:
-  - `index.html`: translated in the browser at start-up by `js/i18n.js` (a sentence with a link or `<strong>` is one
-    entry, including its HTML tags).
-  - `js/main.js`: `T('English text with {placeholders}', { … })`.
-  - Catalog texts (categories, technologies, industries, FAQ, ICSS, valve datasheet, product-info texts, our own
-    ICSS products, the product type line of every Emerson / E+H product): translated by the server,
-    `GET /api/catalog?lang=ru` (`backend/lib/i18n.js`). Manufacturer product names (Rosemount 3051S …) stay as they are.
+  - The pages and partials: translated in the browser at start-up by `js/i18n.js` (a sentence with a link or
+    `<strong>` is one entry, including its HTML tags). `data-i18n-skip` marks parts that are never translated.
+  - `js/main.js`, `js/questionnaires.js`: `T('English text with {placeholders}', { … })`.
+  - Catalog texts (categories, technologies, industries and their applications, questionnaires, FAQ, ICSS, valve
+    datasheet, product-info texts, our own ICSS products, the product type line of every Emerson / E+H product):
+    translated by the server, `GET /api/catalog?lang=ru` (`backend/lib/i18n.js`). Manufacturer product names
+    (Rosemount 3051S …) stay as they are.
   - Category names can have their own translation under the key `"<name> (category)"`, e.g. `"Flow (category)"` →
     "Измерение расхода" in menus and filters, while `"Flow"` → "Расход" stays for the Applicator.
   - Terminology: Azerbaijani uses "axın" for flow ("axınölçən" = flowmeter), Russian "расход".
   - Applicator results and form errors: translated by the server from `lang` in the request body.
 - Inquiries are stored with `lang`, so the reply can be in the customer's language.
-- **After changing or adding English text**, run the check (needs Chromium):
+- **After changing or adding English text**, run the check (needs Chromium; it reads all five pages):
   ```bash
   node tools/i18n-check.mjs           # missing / unused translations, broken {placeholders} or HTML tags
   node tools/i18n-check.mjs --write   # also writes i18n/keys.json and i18n/missing-ru.json / missing-az.json
   ```
-  Translate the entries of `missing-<lang>.json` and add them to `<lang>.json`. Keep `{placeholders}` and HTML tags
-  exactly; `{a}` (English "a / an") can be left out.
+  Translate the entries of `missing-<lang>.json` and add them to `<lang>.json`, then restart the server (it loads the
+  dictionaries at start-up). Keep `{placeholders}` and HTML tags exactly; `{a}` (English "a / an") can be left out.
 - Rules for new script texts: write whole sentences with placeholders (no words glued into a sentence, because
   Russian and Azerbaijani change word endings), and pass literal strings to `T()` / `t()` so the check finds them.
