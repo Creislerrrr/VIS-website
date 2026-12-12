@@ -44,7 +44,7 @@ function buildMessage({ subject, text, replyTo }) {
     const body = Buffer.from(text.replace(/\r?\n/g, '\r\n')).toString('base64').replace(/.{76}/g, '$&\r\n');
     const reply = safeAddress(replyTo);
     return [
-        `From: ${encodeHeader('VIS website')} <${CONFIG.from}>`,
+        `From: ${encodeHeader('VTL website')} <${CONFIG.from}>`,
         `To: <${CONFIG.to}>`,
         ...(reply ? [`Reply-To: <${reply}>`] : []),
         `Subject: ${encodeHeader(subject.replace(/[\r\n]+/g, ' '))}`,
@@ -155,7 +155,7 @@ function contactMail(entry, productName) {
         return lines.join('\n');
     });
     const text = [
-        `New inquiry ${entry.id} from the VIS website (${entry.receivedAt}, language ${entry.lang})`,
+        `New inquiry ${entry.id} from the VTL website (${entry.receivedAt}, language ${entry.lang})`,
         '',
         `Name:     ${entry.name}`,
         `Company:  ${entry.company}`,
@@ -166,7 +166,7 @@ function contactMail(entry, productName) {
         entry.message,
         ...(items.length ? ['', `Inquiry list (${items.length}):`, ...items] : []),
     ].join('\n');
-    return { subject: `[VIS] Inquiry from ${entry.name} (${entry.company})`, text, replyTo: entry.email };
+    return { subject: `[VTL] Inquiry from ${entry.name} (${entry.company})`, text, replyTo: entry.email };
 }
 
 /** Readable text of a questionnaire: its English summary, grouped by section. */
@@ -185,7 +185,7 @@ function questionnaireMail(entry) {
         `Received ${entry.receivedAt}, language ${entry.lang}. The customer was given the reference number ${entry.id}.`,
         ...lines,
     ].join('\n');
-    return { subject: `[VIS] Questionnaire: ${entry.title} – ${entry.company} (ref. ${entry.id})`, text, replyTo: entry.email };
+    return { subject: `[VTL] Questionnaire: ${entry.title} – ${entry.company} (ref. ${entry.id})`, text, replyTo: entry.email };
 }
 
 /** Sends a notification in the background; failures are only logged (the entry is already saved). */

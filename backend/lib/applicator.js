@@ -1,4 +1,4 @@
-// VIS Applicator: technology selection and sizing (flow, level, pressure, temperature, analysis).
+// VTL Applicator: technology selection and sizing (flow, level, pressure, temperature, analysis).
 //
 // How it fits in: backend/server.js calls
 //   - applicate(catalog, body) for POST /api/applicator/select: ranks every product of one measured variable

@@ -1,5 +1,5 @@
 /**
- * server.js — the VIS website backend: a zero-dependency Node.js (18+) HTTP server.
+ * server.js — the VTL website backend: a zero-dependency Node.js (18+) HTTP server.
  *
  * Start: `node backend/server.js` (env: PORT, default 3000 · HOST, default 127.0.0.1 · ADMIN_TOKEN for /api/inquiries).
  *
@@ -608,7 +608,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-    console.log(`VIS website running at http://${HOST}:${PORT}`);
+    console.log(`VTL website running at http://${HOST}:${PORT}`);
     console.log(mailer.mailEnabled()
         ? `Inquiries are emailed to ${mailer.CONFIG.to} via ${mailer.CONFIG.host}:${mailer.CONFIG.port}`
         : `Email notifications are off (set SMTP_HOST, SMTP_USER, SMTP_PASS; recipient ${mailer.CONFIG.to}), inquiries are only saved`);

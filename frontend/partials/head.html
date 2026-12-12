@@ -1,6 +1,7 @@
     <!-- partials/head.html: shared <head> content of every page (inserted by backend/server.js, see @include). -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg">
     <link rel="icon" type="image/png" href="/images/favicon.png">
     <!-- Russian / Azerbaijani: keep the page hidden until js/i18n.js has translated it (no flash of English). -->
     <script>
@@ -16,14 +17,14 @@
                 extend: {
                     colors: {
                         brand: {
-                            orange: '#DF6C1F', 'orange-dark': '#B4520F', 'orange-soft': '#FDF1E7',
-                            slate: '#3A4454', ink: '#263040', muted: '#5E6878', line: '#E5E8ED', surface: '#F5F7FA', warm: '#FBF8F4', white: '#FFFFFF'
+                            orange: '#1F7A8C', 'orange-dark': '#165F6D', 'orange-soft': '#E3F0F1',
+                            sea: '#0C2A33', 'sea-2': '#103A46', sand: '#F2C48D', 'sand-dark': '#E3A965', slate: '#0C2A33', ink: '#13252C', muted: '#5F6E74', line: '#E8E1D6', surface: '#F4EEE5', warm: '#FAF7F2', white: '#FFFFFF'
                         }
                     },
-                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                    fontFamily: { sans: ['Inter', 'sans-serif'], serif: ['Lora', 'Georgia', 'serif'] }
                 }
             }
         }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/styles.css">

@@ -2,7 +2,7 @@
 <html lang="en" class="scroll-smooth">
 <head>
     <!--
-        index.html: the home page of the VIS website (no build step). Served at / by backend/server.js, which inserts
+        index.html: the home page of the VTL website (no build step). Served at / by backend/server.js, which inserts
         the shared partials ("@include partials/…" lines: head content, header, footer with the dialogs).
         Other pages: products.html (product finder, /products) and applicator.html (Applicator, /applicator).
 
@@ -15,7 +15,7 @@
         in i18n/ru.json and i18n/az.json. So after changing a visible text, update those files too
         (check with: node tools/i18n-check.mjs). data-i18n-skip marks parts that are never translated.
     -->
-    <title>VIS – Vantage Industrial Supply & Services</title>
+    <title>VTL – Industrial Supply & Services</title>
     <meta name="description" content="Process instrumentation and automation from leading brands, with product selection, sizing and local engineering support in Azerbaijan.">
     <!-- @include partials/head.html -->
 </head>
@@ -24,20 +24,20 @@
 
     <main id="main">
     <!-- Hero -->
-    <section id="top" class="hero pt-32 pb-16 lg:pt-44 lg:pb-24 overflow-hidden">
+    <section id="top" class="hero pt-32 lg:pt-44 overflow-hidden">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1.05fr_1fr] gap-12 items-center">
             <div>
-                <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand-orange-dark bg-brand-orange-soft rounded-full px-3 py-1.5 mb-6">
-                    <span class="w-1.5 h-1.5 rounded-full bg-brand-orange"></span>Measurement · Analysis · Automation</p>
-                <h1 class="text-4xl sm:text-5xl lg:text-[3.6rem] font-bold text-brand-ink leading-[1.05] tracking-tight mb-6">
-                    The right instrument for every process in <span class="text-brand-orange">Azerbaijan, Georgia and Central Asia</span>
+                <p class="hero-pill mb-6">
+                    <span class="hero-pulse"></span>Measurement · Analysis · Automation</p>
+                <h1 class="font-serif text-4xl sm:text-5xl lg:text-[3.6rem] font-semibold text-white leading-[1.08] tracking-tight mb-6">
+                    The right instrument for every process in <span class="text-brand-sand">Azerbaijan, Georgia and Central Asia</span>
                 </h1>
-                <p class="text-lg mb-8 max-w-xl">
-                    Your process and your requirements come first. We choose the instrument that fits best from eleven leading manufacturers, weighing technology, quality and cost of ownership, with our online Applicator and local and international engineering support.
+                <p class="hero-lead text-lg mb-8 max-w-xl">
+                    Your process and your requirements come first. We choose the instrument that fits best from eight leading manufacturers, weighing technology, quality and cost of ownership, with our online Applicator and local and international engineering support.
                 </p>
                 <div class="flex flex-wrap gap-3">
-                    <a href="/applicator" class="btn-primary">Find the right instrument</a>
-                    <a href="#questionnaires" class="btn-secondary">Fill in a questionnaire</a>
+                    <a href="/applicator" class="btn-primary btn-sand">Find the right instrument</a>
+                    <a href="#questionnaires" class="btn-secondary btn-ghost-dark">Fill in a questionnaire</a>
                 </div>
                 <dl class="mt-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5 max-w-2xl">
                     <div class="stat"><dt>Installations</dt><dd>1,000+</dd></div>
@@ -54,6 +54,11 @@
                     <span><strong class="block text-brand-ink text-sm">Authorised partner</strong><span class="text-xs">Engineering &amp; service in Baku</span></span>
                 </div>
             </div>
+        </div>
+        <div class="waves" aria-hidden="true">
+            <svg class="wave wave-1" viewBox="0 0 2880 120" preserveAspectRatio="none"><path d="M0 60 C 240 20 480 20 720 60 S 1200 100 1440 60 S 1920 20 2160 60 S 2640 100 2880 60 V120 H0Z"/></svg>
+            <svg class="wave wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none"><path d="M0 70 C 240 40 480 100 720 70 S 1200 40 1440 70 S 1920 100 2160 70 S 2640 40 2880 70 V120 H0Z"/></svg>
+            <svg class="wave wave-3" viewBox="0 0 2880 120" preserveAspectRatio="none"><path d="M0 80 C 360 60 720 100 1080 80 S 1800 60 2160 80 S 2700 100 2880 80 V120 H0Z"/></svg>
         </div>
     </section>
 
@@ -74,7 +79,7 @@
                 <div>
                     <p class="eyebrow">Product finder</p>
                     <h2 class="section-title">Products from our partners</h2>
-                    <p class="mt-2 max-w-2xl">Instruments, analyzers, valves and actuators from our partner manufacturers, all available through VIS. We recommend what suits your application best, whatever the brand. All manufacturers are listed under <a href="#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
+                    <p class="mt-2 max-w-2xl">Instruments, analyzers, valves and actuators from our partner manufacturers, all available through VTL. We recommend what suits your application best, whatever the brand. All manufacturers are listed under <a href="#brands" class="text-brand-orange-dark hover:underline">Brands</a>.</p>
                 </div>
                 <form id="home-search" class="flex w-full lg:w-96 shrink-0 border border-brand-line focus-within:border-brand-orange rounded-full overflow-hidden bg-white" role="search">
                     <label for="home-search-input" class="sr-only">Search products</label>
@@ -91,7 +96,7 @@
     <section id="applicator" class="py-20 bg-brand-surface border-y border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1fr_1.1fr] gap-10 items-center">
             <div>
-                <p class="eyebrow">VIS Applicator</p>
+                <p class="eyebrow">VTL Applicator</p>
                 <h2 class="section-title mb-3">Select and size your instrument</h2>
                 <p class="mb-6">Enter your process conditions and get the suitable technologies, ranked, each one sized for your application: pipe size, measuring range, sensor range or insertion length.</p>
                 <ol class="info-steps">
@@ -156,7 +161,7 @@
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0"><a href="/industries#guide" class="btn-primary">Help me choose</a><a href="/industries" class="btn-secondary">All industries</a></div>
             </div>
-            <div id="industry-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+            <div id="industry-grid" class="ind-mosaic"></div>
         </div>
     </section>
 
@@ -164,10 +169,15 @@
     <section id="brands" class="py-16 section-warm border-y border-brand-line">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-2 mb-8">
-                <div><p class="eyebrow">Brands</p><h2 class="section-title">One partner, eleven manufacturers</h2></div>
-                <p class="text-sm max-w-md">Eleven manufacturers, all trusted partners of VIS. We pick the brand that suits your application. Click a brand for its products.</p>
+                <div><p class="eyebrow">Brands</p><h2 class="section-title">One partner, eight manufacturers</h2></div>
+                <p class="text-sm max-w-md">Eight manufacturers, all trusted partners of VTL. We pick the brand that suits your application. Click a brand for its products.</p>
             </div>
-            <div id="brand-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+            <div id="brand-list" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+            <!-- Full brand portfolio from the company presentation, grouped (brandGroups() in js/main.js), collapsed by default -->
+            <details class="brand-all mt-6">
+                <summary><span id="brand-all-count">Show all brands we supply</span></summary>
+                <div id="brand-groups" class="brand-groups"></div>
+            </details>
         </div>
     </section>
 

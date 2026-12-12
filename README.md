@@ -1,4 +1,4 @@
-# VIS – Vantage Industrial Supply & Services
+# VTL – Industrial Supply & Services
 
 Website based on `VIS-WebSite.zip`, redesigned in a light theme (orange accent) after the sites of
 Endress+Hauser (incl. the Applicator tool), VEGA, WIKA, Emerson, Siemens, ABB and Pepperl+Fuchs.
@@ -6,19 +6,19 @@ Endress+Hauser (incl. the Applicator tool), VEGA, WIKA, Emerson, Siemens, ABB an
 **Pages:** home (`/`), product finder (`/products`), Applicator (`/applicator`), industries (`/industries`),
 photo credits (`/photo-credits`). Every page has the header, the footer, the contact form and the inquiry list.
 
-**Brands:** all eleven partner manufacturers are presented the same way (no lead brand, no highlighted brand, no brand
+**Brands:** all eight partner manufacturers are presented the same way (no lead brand, no highlighted brand, no brand
 sorted first). The product finder holds the portfolios that are loaded as data (currently the Emerson and
 Endress+Hauser files); every other brand appears through its technology families.
 
 **Features:** online questionnaires (16 forms: instrument selection, datasheets, calibration) with PDF download ·
-product finder with filters and search · mega menu · VIS Applicator (selection by process conditions or by industry,
+product finder with filters and search · mega menu · VTL Applicator (selection by process conditions or by industry,
 six sizing tools incl. orifice plates) · industries with a guided choice for non-experts and real photos ·
 English / Russian / Azerbaijani · control & safety systems (ICSS specification) · valve datasheet in the inquiry ·
 brand overview · services · FAQ · inquiry list (like a cart) sent with the contact form · email notification of every
 inquiry and questionnaire.
 
 ```
-VIS-Website/
+VIS-website/
 ├── frontend/                 static site (served by the backend)
 │   ├── index.html            home: categories, Applicator teaser, questionnaires, ICSS, industries, brands, services, FAQ
 │   ├── products.html         product finder (/products)
@@ -73,7 +73,7 @@ without `SMTP_HOST` nothing is emailed and the server says so at start-up. With 
 
 ```bash
 SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=you@gmail.com SMTP_PASS='abcd efgh ijkl mnop' npm start
-# optional: MAIL_TO=sales@vis.az  MAIL_FROM=noreply@vis.az  SMTP_PORT=587 (STARTTLS)
+# optional: MAIL_TO=sales@example.com  MAIL_FROM=noreply@example.com  SMTP_PORT=587 (STARTTLS)
 ```
 The server log shows `[mail] sent to …` or the SMTP error for each message.
 
@@ -214,9 +214,9 @@ Every source file starts with a comment that explains what it does, and the file
   stored in English and translated for display (add the translations to `ru.json` / `az.json`).
 - In the browser: answers are kept as a draft (localStorage) until sent, contact details are reused across forms,
   `/#q-<id>` opens a form directly.
-- **PDF:** "Download PDF" and "Print" create a real PDF document of the answers (not a print of the page): VIS logo and
+- **PDF:** "Download PDF" and "Print" create a real PDF document of the answers (not a print of the page): VTL logo and
   contact line, questionnaire title, date, one question–answer table per answered section, readable option labels,
-  page numbers; file name `VIS-<form>-<date>.pdf`. After sending, the thank-you box offers the same PDF with the
+  page numbers; file name `VTL-<form>-<date>.pdf`. After sending, the thank-you box offers the same PDF with the
   reference number. Made with pdfmake (Roboto font: Latin, Cyrillic, Azerbaijani), loaded from the CDN on the first click.
 
 ## Emerson and Endress+Hauser portfolios
@@ -240,13 +240,13 @@ Every source file starts with a comment that explains what it does, and the file
   `--dry-run` first to check the matching). File names must contain the product name or model code, e.g.
   `Promag_W400.jpg`, `FMR62B.png`. Photos are converted to a uniform 800x600 white-background JPEG in
   `frontend/images/eh/`. Products without a photo show the matching technology illustration.
-- Confirm with the manufacturers that VIS may use their product photos on the website before going live.
+- Confirm with the manufacturers that VTL may use their product photos on the website before going live.
 
 ## Product details
 
 - The product details window shows written information instead of a link to the manufacturer: overview, product-line
   and product-type texts from `backend/data/product-info.json`, the measuring principle and typical technology data
-  from `catalog.json`, typical industries (from `industries.json`) and the VIS services. Edit `product-info.json` to
+  from `catalog.json`, typical industries (from `industries.json`) and the VTL services. Edit `product-info.json` to
   change the texts.
 
 ## Valve datasheet

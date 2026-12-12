@@ -168,7 +168,7 @@
                     <p id="q-status" class="text-sm hidden" role="status"></p>
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="submit" class="btn-primary">${T('Send questionnaire')}</button>
-                        <p class="text-xs">${T('Installation sketches or drawings: send them to info@vis.az with the reference number you get after sending.')}</p>
+                        <p class="text-xs">${T('Installation sketches or drawings: send them to info@example.com with the reference number you get after sending.')}</p>
                     </div>
                 </div>
             </form>`;
@@ -303,7 +303,7 @@
             panel.querySelector('.q-form').outerHTML = `<div class="q-success">
                 <p class="text-lg font-bold text-brand-ink mb-1">${T('Thank you, your questionnaire has been sent.')}</p>
                 <p>${T('Reference number: {id}. An engineer will contact you shortly.', { id: `<strong>${esc(data.id || '')}</strong>` })}</p>
-                <p class="text-sm mt-1">${T('Installation sketches or drawings: send them to info@vis.az with this reference number.')}</p>
+                <p class="text-sm mt-1">${T('Installation sketches or drawings: send them to info@example.com with this reference number.')}</p>
                 <div class="flex flex-wrap gap-2 mt-4"><button type="button" class="btn-small" data-q-pdf="download">${T('Download PDF')}</button>
                     <button type="button" class="btn-small" data-q-back>${T('← All questionnaires')}</button></div></div>`;
             panel.scrollIntoView({ behavior: 'smooth' });
@@ -333,7 +333,7 @@
         .then(() => loadScript(`${PDFMAKE}vfs_fonts.min.js`))
         .catch((err) => { pdfReady = null; throw err; }));
 
-    /** The VIS logo as a data URL for the PDF header ('' if it cannot be loaded). */
+    /** The VTL logo as a data URL for the PDF header ('' if it cannot be loaded). */
     async function logo() {
         if (logoData !== null) return logoData;
         try {
@@ -362,9 +362,9 @@
         return String(value);
     }
 
-    const ORANGE = '#DF6C1F';
-    const INK = '#263040';
-    const MUTED = '#5E6878';
+    const ORANGE = '#1F7A8C'; // VTL teal;
+    const INK = '#13252C';
+    const MUTED = '#5F6E74';
 
     /** The pdfmake document: header, title, date / reference, one question–answer table per answered section. */
     async function pdfDefinition(form, answers, ref) {
@@ -379,11 +379,11 @@
         const content = [
             {
                 columns: [
-                    image ? { image, width: 70 } : { text: 'VIS', fontSize: 22, bold: true, color: ORANGE },
+                    image ? { image, width: 70 } : { text: 'VTL', fontSize: 22, bold: true, color: ORANGE },
                     {
                         stack: [
-                            { text: 'Vantage Industrial Supply & Services', bold: true, color: INK },
-                            { text: 'Baku, Azerbaijan  ·  info@vis.az  ·  +994 12 000 00 00', fontSize: 8, color: MUTED },
+                            { text: 'VTL', bold: true, color: INK },
+                            { text: 'Baku, Azerbaijan  ·  info@example.com  ·  +994 12 000 00 00', fontSize: 8, color: MUTED },
                         ],
                         alignment: 'right',
                         margin: [0, 6, 0, 0],
@@ -413,7 +413,7 @@
                 layout: {
                     hLineWidth: () => 0.5,
                     vLineWidth: () => 0,
-                    hLineColor: () => '#E5E8ED',
+                    hLineColor: () => '#E8E1D6',
                     paddingTop: () => 5,
                     paddingBottom: () => 5,
                     fillColor: (row) => (row % 2 ? null : '#F8F9FB'),
@@ -422,14 +422,14 @@
             });
         });
         return {
-            info: { title: `VIS – ${form.title}`, author: answers.company || 'VIS website', creator: 'VIS website' },
+            info: { title: `VTL – ${form.title}`, author: answers.company || 'VTL website', creator: 'VTL website' },
             pageSize: 'A4',
             pageMargins: [40, 40, 40, 50],
             defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.15 },
             content,
             footer: (page, pages) => ({
                 columns: [
-                    { text: `VIS  ·  ${form.title}`, color: MUTED },
+                    { text: `VTL  ·  ${form.title}`, color: MUTED },
                     { text: T('Page {n} of {total}', { n: page, total: pages }), alignment: 'right', color: MUTED },
                 ],
                 fontSize: 8,
@@ -452,7 +452,7 @@
             await loadPdfMake();
             const doc = window.pdfMake.createPdf(await pdfDefinition(source.form, source.answers, source.ref));
             if (print) doc.print({}, win);
-            else doc.download(`VIS-${source.form.id}-${new Date().toISOString().slice(0, 10)}.pdf`);
+            else doc.download(`VTL-${source.form.id}-${new Date().toISOString().slice(0, 10)}.pdf`);
         } catch {
             win?.close();
             alert(T('The PDF could not be created. Please check your internet connection and try again.'));

@@ -2,7 +2,7 @@
   "name": "vis-website",
   "version": "1.0.0",
   "private": true,
-  "description": "Vantage Industrial Supply & Services website (frontend + Node backend)",
+  "description": "VTL website (frontend + Node backend)",
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node --watch backend/server.js"

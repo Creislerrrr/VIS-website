@@ -1,5 +1,5 @@
 /**
- * main.js — all interactive parts of the VIS website, shared by its three pages:
+ * main.js — all interactive parts of the VTL website, shared by its three pages:
  *   index.html (home: product categories, ICSS, industries, brands, services, FAQ, contact form),
  *   products.html (product finder) and applicator.html (Applicator).
  * <body data-page="home | products | applicator"> tells the script which page it runs on; every page has the header,
@@ -698,8 +698,8 @@
             category: lowerFirst(ehCategory(product.category).name, product.name),
         };
         const overview = lineName && lineName !== product.brand
-            ? T('The {name} is {a} {type} from {brand} ({line} product line), in the {category} range that VIS supplies and services in Azerbaijan.', vars)
-            : T('The {name} is {a} {type} from {brand}, in the {category} range that VIS supplies and services in Azerbaijan.', vars);
+            ? T('The {name} is {a} {type} from {brand} ({line} product line), in the {category} range that VTL supplies and services in Azerbaijan.', vars)
+            : T('The {name} is {a} {type} from {brand}, in the {category} range that VTL supplies and services in Azerbaijan.', vars);
         // The category text is only a fallback when there is neither a type text nor a technology.
         const typeOrCategoryText = typeText || (!tech && info.categories[product.category]);
         const paragraphs = [overview, product.description, typeOrCategoryText, info.lines[lineName]].filter(Boolean);
@@ -764,7 +764,7 @@
                 ${specsNote}
                 ${industryTags}
                 ${datasheetInfo(product)}
-                <h3 class="info-title">${T('Supplied by VIS')}</h3>
+                <h3 class="info-title">${T('Supplied by VTL')}</h3>
                 <ul class="space-y-1 mb-6">${services}</ul>
                 <div class="flex gap-3 flex-wrap">${addButton(product.id)}
                     ${variable ? applicatorButton(variable) : ''}</div>
@@ -1063,14 +1063,20 @@
     };
     const iconFallback = (industry) => `<span class="photo-fallback">${industryIcon(industry, 'w-10 h-10')}</span>`;
 
-    /** Home page: one card per industry, opening its page. */
+    /** Industries shown as large tiles in the home page mosaic (positions: .ind-tile-lg-1 / -2 in styles.css). */
+    const FEATURED_INDUSTRIES = ['oil-gas', 'water'];
+
+    /** Home page: photo mosaic of the industries (two large feature tiles), each tile opening its industry page. */
     function renderIndustryCards() {
-        $('#industry-grid').innerHTML = catalog.industries.map((industry) => `
-            <a href="/industries?id=${esc(industry.id)}" class="ind-card ind-card-photo">
-                ${photoBox(industryPhoto(industry), iconFallback(industry), 'h-36')}
-                <span class="ind-card-body"><strong>${esc(industry.name)}</strong><small>${esc(industry.text)}</small>
-                <em>${T('{n} applications →', { n: industry.applications.length })}</em></span></a>`).join('')
-            + `<a href="#contact" class="ind-card ind-card-alt"><span class="ind-card-body"><strong>${T('Your industry is not listed?')}</strong>`
+        $('#industry-grid').innerHTML = catalog.industries.map((industry) => {
+            const feature = FEATURED_INDUSTRIES.indexOf(industry.id);
+            const size = feature < 0 ? '' : ` ind-tile-lg ind-tile-lg-${feature + 1}`;
+            return `<a href="/industries?id=${esc(industry.id)}" class="ind-tile${size}">
+                ${photoBox(industryPhoto(industry), iconFallback(industry), 'ind-tile-photo')}
+                <span class="ind-tile-body"><strong>${esc(industry.name)}</strong><small>${esc(industry.text)}</small>
+                <em>${T('{n} applications →', { n: industry.applications.length })}</em></span></a>`;
+        }).join('')
+            + `<a href="#contact" class="ind-tile ind-tile-alt"><span class="ind-tile-body"><strong>${T('Your industry is not listed?')}</strong>`
             + `<small>${T('We supply instruments for any process. Tell us about your application.')}</small>`
             + `<em>${T('Contact an engineer')} →</em></span></a>`;
     }
@@ -1139,7 +1145,7 @@
         nav.scrollLeft = $('[aria-current="true"]', nav).offsetLeft - nav.offsetLeft;
         const lang = new URLSearchParams(location.search).get('lang');
         history.replaceState(null, '', `/industries?id=${industry.id}${lang ? `&lang=${lang}` : ''}`);
-        document.title = `${industry.name} – VIS`;
+        document.title = `${industry.name} – VTL`;
     }
 
     // ---------- Guided choice for non-experts (industries page, #guide) ----------
@@ -1471,7 +1477,28 @@
             const label = n === 1 ? T('1 product family') : T('{n} product families', { n });
             return `<button type="button" class="brand-btn" data-brand="${esc(brand)}">${esc(brand)}<small>${label}</small></button>`;
         }).join('');
+        const main = new Set(catalog.brands);
+        const groups = brandGroups();
+        const total = groups.reduce((sum, group) => sum + group.brands.length, 0);
+        $('#brand-all-count').textContent = T('Show all {n} brands we supply', { n: total });
+        $('#brand-groups').innerHTML = groups.map((group) => `
+            <div class="brand-group"><h3>${group.name}</h3><ul>${group.brands.map((brand) => (main.has(brand)
+                ? `<li><button type="button" class="brand-chip brand-chip-main" data-brand="${esc(brand)}">${esc(brand)}</button></li>`
+                : `<li><span class="brand-chip">${esc(brand)}</span></li>`)).join('')}</ul></div>`).join('');
     }
+
+    /**
+     * Every brand VTL supplies, grouped as in the company presentation. The main brands (catalog.brands) are the
+     * buttons above; here they open the same brand window, the others are listed for reference.
+     */
+    const brandGroups = () => [
+        { name: T('Measuring instruments'), brands: ['Emerson', 'Endress+Hauser', 'VEGA', 'WIKA', 'Fuji Electric', 'Delta Mobrey', 'Bopp & Reuther', 'Fluidwell'] },
+        { name: T('Process and analytical instruments'), brands: ['Knick', 'Kuntze', 'Rheonics', 'SOPAT', 'Parsum', 'KxS Technologies', 'LEMIS Process', 'Dr. Thiedig', 'EXNER', 'ORDEL', 'Seli'] },
+        { name: T('Automation and electrical'), brands: ['Siemens', 'Sinamics', 'ABB', 'Schneider Electric', 'Omron', 'Pepperl+Fuchs'] },
+        { name: T('Valves and actuators'), brands: ['Flowserve', 'Limitorque', 'Serck Audco', 'Westlock', 'AUMA', 'Bürkert', 'Keystone'] },
+        { name: T('Hydraulics, pneumatics and pumps'), brands: ['Parker Hannifin', 'Norgren', 'Wilden', 'Alfagomma', 'Dixon'] },
+        { name: T('Safety, PPE and tools'), brands: ['MSA', '3M', 'Uvex', 'Portwest', 'Hawke International', 'Makita', 'DeWalt', 'Loctite'] },
+    ];
 
     /** Home page: one tile per product category (with its product count), each opening the finder in that category. */
     function renderCategoryTiles() {
@@ -1516,7 +1543,7 @@
                 <button type="button" class="icss-product" data-details="${esc(id)}">`
                 + `${esc(byId.get(id).name)}<span aria-hidden="true">→</span></button></li>`).join('');
             const serviceLink = req.services
-                ? `<a href="#services" class="icss-product mt-auto">${T('VIS service & support')}<span aria-hidden="true">→</span></a>`
+                ? `<a href="#services" class="icss-product mt-auto">${T('VTL service & support')}<span aria-hidden="true">→</span></a>`
                 : '';
             const datasheetNote = req.datasheet
                 ? `<p class="icss-note">${T('Shutdown valves themselves are quoted with a valve datasheet: add the valve to your inquiry list.')}</p>`

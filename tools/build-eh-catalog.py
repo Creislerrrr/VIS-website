@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# VIS website maintenance tool (run by hand, not used by the server): regenerates the Endress+Hauser
+# VTL website maintenance tool (run by hand, not used by the server): regenerates the Endress+Hauser
 # portfolio that backend/server.js loads at start-up. Run from the project root; see the usage below.
 """Build backend/data/eh-products.json from the E+H sitemap product URLs.
 
